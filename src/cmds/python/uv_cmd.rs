@@ -41,9 +41,15 @@ static ERROR_START_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ]
 });
 
-const MAX_TRACEBACK_FRAMES: usize = CAP_WARNINGS;
-const MAX_ERROR_CONTINUATION_LINES: usize = CAP_WARNINGS;
-const MAX_FALLBACK_TAIL_LINES: usize = CAP_WARNINGS;
+fn max_traceback_frames() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_error_continuation_lines() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_fallback_tail_lines() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 const MAX_PROGRAM_LINE_CHARS: usize = 500;
 const TEE_SLUG_STDOUT: &str = "uv-run-stdout";
 const TEE_SLUG_STDERR: &str = "uv-run-stderr";
@@ -110,7 +116,7 @@ fn filter_uv_run_output(output: &str, stdout: &str, stderr: &str, exit_code: i32
 
     // The exit code already carries the failure; restating it would only add
     // tokens, so the command's own message is returned untouched.
-    let skip = tail.len().saturating_sub(MAX_FALLBACK_TAIL_LINES);
+    let skip = tail.len().saturating_sub(max_fallback_tail_lines());
     tail[skip..].join("\n")
 }
 
@@ -184,7 +190,8 @@ fn program_output(text: &str, tee_slug: &str) -> String {
         .zip(lines)
         .any(|(cut, full)| cut.len() != full.len());
 
-    if capped.len() <= CAP_INVENTORY {
+    let cap_inventory = crate::core::truncate::cap(CAP_INVENTORY);
+    if capped.len() <= cap_inventory {
         let out = capped.join("\n");
         if line_was_cut && let Some(hint) = crate::core::tee::force_tee_hint(&clean, tee_slug) {
             return format!("{out}\n{hint}");
@@ -193,9 +200,9 @@ fn program_output(text: &str, tee_slug: &str) -> String {
     }
 
     // A program's result is usually its last line, so keep both ends.
-    let head = CAP_INVENTORY / 2;
-    let tail = CAP_INVENTORY - head;
-    let omitted = capped.len() - CAP_INVENTORY;
+    let head = cap_inventory / 2;
+    let tail = cap_inventory - head;
+    let omitted = capped.len() - cap_inventory;
 
     let mut out = capped[..head].join("\n");
     out.push_str(&format!("\n... ({omitted} lines omitted)\n"));
@@ -241,11 +248,11 @@ fn collect_traceback_block(lines: &[&str], start_idx: usize) -> (Vec<String>, us
         idx += 1;
     }
 
-    block.extend(frames.iter().take(MAX_TRACEBACK_FRAMES).cloned());
-    if frames.len() > MAX_TRACEBACK_FRAMES {
+    block.extend(frames.iter().take(max_traceback_frames()).cloned());
+    if frames.len() > max_traceback_frames() {
         block.push(format!(
             "... +{} more frames",
-            frames.len() - MAX_TRACEBACK_FRAMES
+            frames.len() - max_traceback_frames()
         ));
         let full_traceback = lines[start_idx..idx].join("\n");
         if let Some(hint) = crate::core::tee::force_tee_hint(&full_traceback, "uv-traceback") {
@@ -253,10 +260,11 @@ fn collect_traceback_block(lines: &[&str], start_idx: usize) -> (Vec<String>, us
         }
     }
 
+    let max_tail_lines = crate::core::truncate::cap(2);
     let tail_lines = tail
         .into_iter()
         .rev()
-        .take(2)
+        .take(max_tail_lines)
         .collect::<Vec<_>>()
         .into_iter()
         .rev()
@@ -280,17 +288,17 @@ fn collect_error_block(lines: &[&str], start_idx: usize) -> (Vec<String>, usize)
         }
 
         continuation_count += 1;
-        if continuation_count <= MAX_ERROR_CONTINUATION_LINES {
+        if continuation_count <= max_error_continuation_lines() {
             block.push(truncate(trimmed, 200));
         }
 
         idx += 1;
     }
 
-    if continuation_count > MAX_ERROR_CONTINUATION_LINES {
+    if continuation_count > max_error_continuation_lines() {
         block.push(format!(
             "... +{} more lines",
-            continuation_count - MAX_ERROR_CONTINUATION_LINES
+            continuation_count - max_error_continuation_lines()
         ));
         let full_block = lines[start_idx..idx].join("\n");
         if let Some(hint) = crate::core::tee::force_tee_hint(&full_block, "uv-error-block") {
@@ -364,7 +372,7 @@ mod tests {
         assert!(!super::runs_unfiltered(&owned(&["run", "pytest", "-q"])));
     }
 
-    use super::{CAP_INVENTORY, MAX_TRACEBACK_FRAMES, filter_uv_run_output};
+    use super::{CAP_INVENTORY, filter_uv_run_output, max_traceback_frames};
     use crate::core::utils::count_tokens;
 
     #[test]
@@ -522,7 +530,7 @@ RuntimeError: kaboom
     #[test]
     fn test_filter_uv_run_truncates_many_python_frames() {
         let mut output = String::from("Traceback (most recent call last):\n");
-        for i in 0..(MAX_TRACEBACK_FRAMES + 2) {
+        for i in 0..(max_traceback_frames() + 2) {
             output.push_str(&format!(
                 "  File \"/tmp/project/module_{i}.py\", line {i}, in call_{i}\n"
             ));

@@ -10,6 +10,20 @@ pub const CAP_LIST: usize = 20;
 /// Inventories (`pip list`, `docker images`): exhaustive lookups.
 pub const CAP_INVENTORY: usize = 50;
 
+/// The effective cap for a display limit: `base` when `[limits] truncate_lines`
+/// is true (the default is false — no truncation), `usize::MAX` when false.
+///
+/// Every filter that drops trailing lines/items past a display cap resolves the
+/// cap through this function, so a new cap added upstream only has to call it
+/// once to honour the setting; explicit user flags bypass it at their own site.
+pub fn cap(base: usize) -> usize {
+    if crate::core::config::truncate_lines_enabled() {
+        base
+    } else {
+        usize::MAX
+    }
+}
+
 /// A cap reduced for a verbose data class. Falls back to `cap` when `by >= cap`
 /// so a deviation can never empty the list; `0` stays `0`. `const fn`, underflow-safe.
 pub const fn reduced(cap: usize, by: usize) -> usize {
@@ -56,5 +70,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn cap_defaults_to_no_line_truncation() {
+        let dir = crate::core::test_isolation::tempdir();
+        crate::core::test_isolation::with_root(dir.path(), || {
+            let cfg = crate::core::user_dirs::config().expect("config dir");
+            std::fs::create_dir_all(&cfg).unwrap();
+            std::fs::write(
+                cfg.join(crate::core::constants::CONFIG_TOML),
+                "[limits]\ntruncate_lines = false\n",
+            )
+            .unwrap();
+            assert_eq!(
+                cap(CAP_LIST),
+                usize::MAX,
+                "truncate_lines = false must keep every line"
+            );
+        });
+    }
+
+    #[test]
+    fn default_limits_leave_line_truncation_off() {
+        assert!(!crate::core::config::LimitsConfig::default().truncate_lines);
+    }
+
+    #[test]
+    fn cap_restores_display_caps_when_truncate_lines_is_enabled() {
+        let dir = crate::core::test_isolation::tempdir();
+        crate::core::test_isolation::with_root(dir.path(), || {
+            let cfg = crate::core::user_dirs::config().expect("config dir");
+            std::fs::create_dir_all(&cfg).unwrap();
+            std::fs::write(
+                cfg.join(crate::core::constants::CONFIG_TOML),
+                "[limits]\ntruncate_lines = true\n",
+            )
+            .unwrap();
+            assert_eq!(cap(CAP_LIST), CAP_LIST);
+            assert_eq!(cap(CAP_ERRORS), CAP_ERRORS);
+        });
     }
 }

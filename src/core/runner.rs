@@ -374,7 +374,9 @@ where
 }
 
 /// How many stderr lines survive the cap. Warning-shaped data, so the warnings cap.
-const MAX_FORWARDED_STDERR_LINES: usize = CAP_WARNINGS;
+fn max_forwarded_stderr_lines() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 
 /// The stderr a stdout-only filter forwards.
 ///
@@ -412,7 +414,7 @@ fn forwarded_stderr<'a>(
     if stderr.len() < crate::core::tee::MIN_TEE_SIZE {
         return Cow::Borrowed(stderr);
     }
-    let Some((offset, held_back)) = last_lines_offset(stderr, MAX_FORWARDED_STDERR_LINES) else {
+    let Some((offset, held_back)) = last_lines_offset(stderr, max_forwarded_stderr_lines()) else {
         return Cow::Borrowed(stderr);
     };
     let Some(hint) = recovery_hint(stderr) else {
@@ -720,11 +722,17 @@ pub fn run_streamed(
 // Ecosystem-agnostic err/test command runners. Used by cargo, bun, deno, and the
 // shell-string wrappers in cmds::rust::runner.
 
-const MAX_RUNNER_FAILURES: usize = CAP_WARNINGS;
-const MAX_RUNNER_LINES: usize = CAP_LIST;
+fn max_runner_failures() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_runner_lines() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
 /// Rows of bun's `--coverage` table. A wide repo prints one per file, so the
 /// table is the one part of the summary that grows without bound.
-const MAX_BUN_COVERAGE_ROWS: usize = CAP_LIST;
+fn max_bun_coverage_rows() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
 
 static ERROR_PATTERNS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     vec![
@@ -810,7 +818,8 @@ impl StreamFilter for ErrorStreamFilter {
         } else {
             let mut msg = format!("[FAIL] Command failed (exit code: {})\n", exit_code);
             let lines: Vec<&str> = raw.lines().collect();
-            for line in lines.iter().rev().take(10).rev() {
+            let max_lines = crate::core::truncate::cap(10);
+            for line in lines.iter().rev().take(max_lines).rev() {
                 msg.push_str(&format!("  {}\n", line));
             }
             Some(msg)
@@ -1374,22 +1383,22 @@ fn extract_test_summary(output: &str, eco: TestEcosystem) -> String {
         } else {
             output.push_str("[FAIL] FAILURES:\n");
         }
-        for f in failures.iter().take(MAX_RUNNER_FAILURES) {
+        for f in failures.iter().take(max_runner_failures()) {
             output.push_str(&format!("  {}\n", f.trim()));
         }
-        if failures.len() > MAX_RUNNER_FAILURES {
+        if failures.len() > max_runner_failures() {
             output.push_str(&format!(
                 "  ... +{} more failures\n",
-                failures.len() - MAX_RUNNER_FAILURES
+                failures.len() - max_runner_failures()
             ));
         }
-        for f in failure_lines.iter().take(MAX_RUNNER_LINES) {
+        for f in failure_lines.iter().take(max_runner_lines()) {
             output.push_str(&format!("  {}\n", f.trim()));
         }
-        if failure_lines.len() > MAX_RUNNER_LINES {
+        if failure_lines.len() > max_runner_lines() {
             output.push_str(&format!(
                 "  ... +{} more\n",
-                failure_lines.len() - MAX_RUNNER_LINES
+                failure_lines.len() - max_runner_lines()
             ));
         }
         output.push('\n');
@@ -1450,7 +1459,7 @@ fn push_coverage_table(result: &mut Vec<String>, table: &mut Vec<String>) {
     if table.is_empty() {
         return;
     }
-    if table.len() <= MAX_BUN_COVERAGE_ROWS {
+    if table.len() <= max_bun_coverage_rows() {
         result.append(table);
         return;
     }
@@ -1458,7 +1467,7 @@ fn push_coverage_table(result: &mut Vec<String>, table: &mut Vec<String>) {
     // Three passes in priority order: the table's own structure, then the rows
     // reporting a gap, then whatever still fits, each in bun's order.
     let mut keep = vec![false; table.len()];
-    let mut budget = MAX_BUN_COVERAGE_ROWS;
+    let mut budget = max_bun_coverage_rows();
     for pass in 0..3 {
         for (i, line) in table.iter().enumerate() {
             if budget == 0 {
@@ -1575,7 +1584,7 @@ mod forwarded_stderr_tests {
         );
         assert_eq!(
             out.lines().count(),
-            MAX_FORWARDED_STDERR_LINES + 2,
+            max_forwarded_stderr_lines() + 2,
             "note, kept lines, hint: {out}"
         );
         assert!(out.len() < raw.len() / 2, "the cap must actually compress");
@@ -1597,7 +1606,7 @@ mod forwarded_stderr_tests {
 
     #[test]
     fn a_short_stderr_is_forwarded_whole() {
-        let raw = chatter(MAX_FORWARDED_STDERR_LINES);
+        let raw = chatter(max_forwarded_stderr_lines());
         assert_eq!(forward(&raw, 0, "stdout"), raw);
         let one = "one warning\n";
         assert_eq!(forward(one, 0, "stdout"), one);
@@ -1623,7 +1632,7 @@ mod forwarded_stderr_tests {
     /// more than the lines they replace, and rtk would emit more than the command it replaces.
     #[test]
     fn a_cap_that_would_not_shrink_the_output_is_not_applied() {
-        for lines in (MAX_FORWARDED_STDERR_LINES + 1)..=30 {
+        for lines in (max_forwarded_stderr_lines() + 1)..=30 {
             let raw: String = (0..lines).map(|i| format!("w{i}\n")).collect();
             let out = forward(&raw, 0, "stdout");
             assert!(
@@ -1651,7 +1660,7 @@ mod forwarded_stderr_tests {
 
     #[test]
     fn the_note_is_singular_for_one_held_back_line() {
-        let mut raw = chatter(MAX_FORWARDED_STDERR_LINES + 1);
+        let mut raw = chatter(max_forwarded_stderr_lines() + 1);
         raw.push_str(&"go: a long trailing warning that makes the cap worth applying\n".repeat(4));
         let out = forward(&raw, 0, "stdout");
         assert!(
@@ -1659,7 +1668,8 @@ mod forwarded_stderr_tests {
             "{out}"
         );
 
-        let raw = chatter(MAX_FORWARDED_STDERR_LINES).replace("module-0 v1.2.3", &"x".repeat(400))
+        let raw = chatter(max_forwarded_stderr_lines())
+            .replace("module-0 v1.2.3", &"x".repeat(400))
             + "go: one more\n";
         let out = forward(&raw, 0, "stdout");
         assert!(
@@ -1678,7 +1688,7 @@ mod forwarded_stderr_tests {
         let out = forward(&raw, 0, "stdout");
         assert_eq!(
             out.matches('\r').count(),
-            MAX_FORWARDED_STDERR_LINES,
+            max_forwarded_stderr_lines(),
             "every forwarded line must keep its CRLF: {out:?}"
         );
     }
@@ -2210,12 +2220,15 @@ mod err_test_runner_tests {
         let out = extract_test_summary(raw, TestEcosystem::Bun);
 
         let table_lines = coverage_table_lines(raw);
-        assert!(table_lines > MAX_BUN_COVERAGE_ROWS, "fixture under the cap");
+        assert!(
+            table_lines > max_bun_coverage_rows(),
+            "fixture under the cap"
+        );
 
         // Exactly the cap is shown: one fewer or three more both have to fail.
         assert_eq!(
             shown_table_lines(&out),
-            MAX_BUN_COVERAGE_ROWS,
+            max_bun_coverage_rows(),
             "cap not held:\n{out}"
         );
         // The notice appears once, and accounts for every line not shown.
@@ -2223,7 +2236,7 @@ mod err_test_runner_tests {
         assert!(
             out.contains(&format!(
                 "... +{} more files",
-                table_lines - MAX_BUN_COVERAGE_ROWS
+                table_lines - max_bun_coverage_rows()
             )),
             "{out}"
         );
@@ -2245,7 +2258,11 @@ mod err_test_runner_tests {
     #[test]
     fn test_bun_coverage_table_at_the_cap_announces_nothing() {
         let raw = include_str!("../../tests/fixtures/bun_test_coverage_at_cap_raw.txt");
-        assert_eq!(coverage_table_lines(raw), MAX_BUN_COVERAGE_ROWS, "fixture");
+        assert_eq!(
+            coverage_table_lines(raw),
+            max_bun_coverage_rows(),
+            "fixture"
+        );
 
         let out = extract_test_summary(raw, TestEcosystem::Bun);
         assert_eq!(shown_table_of(&out), coverage_table_of(raw), "{out}");
@@ -2259,12 +2276,15 @@ mod err_test_runner_tests {
     fn test_bun_coverage_cap_keeps_bun_order_when_every_row_has_a_gap() {
         let raw = include_str!("../../tests/fixtures/bun_test_coverage_all_partial_raw.txt");
         let table = coverage_table_of(raw);
-        assert!(table.len() > MAX_BUN_COVERAGE_ROWS, "fixture under the cap");
+        assert!(
+            table.len() > max_bun_coverage_rows(),
+            "fixture under the cap"
+        );
 
         let out = extract_test_summary(raw, TestEcosystem::Bun);
 
         // Bun's first 19 lines, then the closing rule it printed last.
-        let mut expected: Vec<&str> = table[..MAX_BUN_COVERAGE_ROWS - 1].to_vec();
+        let mut expected: Vec<&str> = table[..max_bun_coverage_rows() - 1].to_vec();
         expected.push(table[table.len() - 1]);
         assert_eq!(shown_table_of(&out), expected, "{out}");
 
@@ -2272,7 +2292,7 @@ mod err_test_runner_tests {
         assert!(
             out.contains(&format!(
                 "... +{} more files",
-                table.len() - MAX_BUN_COVERAGE_ROWS
+                table.len() - max_bun_coverage_rows()
             )),
             "{out}"
         );
@@ -2302,7 +2322,7 @@ mod err_test_runner_tests {
             .collect();
         assert_eq!(
             hidden.len(),
-            table.len() - MAX_BUN_COVERAGE_ROWS,
+            table.len() - max_bun_coverage_rows(),
             "the cap dropped something other than what it announced:\n{out}"
         );
 
@@ -2416,7 +2436,7 @@ mod err_test_runner_tests {
         let out = extract_test_summary(raw, TestEcosystem::Bun);
         assert!(out.contains("(fail) case 0"), "{out}");
         assert!(
-            out.contains(&format!("+{} more failures", 40 - MAX_RUNNER_FAILURES)),
+            out.contains(&format!("+{} more failures", 40 - max_runner_failures())),
             "{out}"
         );
         assert!(out.contains("40 fail"), "{out}");

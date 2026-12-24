@@ -1710,7 +1710,7 @@ fn a_stored_multi_line_cut_asks_git_whether_the_history_goes_on() {
         std::fs::create_dir_all(&config_dir).expect("mkdir config dir");
         std::fs::write(
             config_dir.join("config.toml"),
-            "[retriever]\nmode = \"tee\"\n",
+            "[retriever]\nmode = \"tee\"\n[limits]\ntruncate_lines = true\n",
         )
         .expect("write config");
     }
@@ -1929,7 +1929,7 @@ fn in_tee_mode_the_hint_names_the_file_and_the_line_after_the_fiftieth() {
         std::fs::create_dir_all(&config_dir).expect("mkdir config dir");
         std::fs::write(
             config_dir.join("config.toml"),
-            "[retriever]\nmode = \"tee\"\n",
+            "[retriever]\nmode = \"tee\"\n[limits]\ntruncate_lines = true\n",
         )
         .expect("write config");
     }

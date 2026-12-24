@@ -955,7 +955,7 @@ pub fn parse_test_from_text(text: &str) -> TestSummary {
                 } else {
                     details.push(detail_line.trim().to_string());
                 }
-                if details.len() >= 20 {
+                if details.len() >= crate::core::truncate::cap(20) {
                     break;
                 }
                 idx += 1;

@@ -1,0 +1,412 @@
+# Agent Instructions
+
+## Builds (GitHub Actions only)
+
+Do not run `cargo build` / `cargo test` locally; builds and tests run on GitHub.
+
+| Task | Command |
+|------|---------|
+| Build + push | `git push` → `Build` workflow on `develop` |
+| Rebuild on demand | `gh workflow run build.yml --repo lsadls/rtk-no-truncat` |
+| Fetch binary | `gh run download -R lsadls/rtk-no-truncat -n rtk-linux-x86_64 -D <dir>` |
+| Install | `cp <dir>/rtk ~/Documents/bin/rtk` |
+| Run tests | open a PR against `develop` (`CI` workflow) |
+
+- Source of truth: `https://github.com/lsadls/rtk-no-truncat`; `origin` must point there.
+- Never commit build output; `target/` stays out of git.
+
+## Docs Index
+
+- docs/
+  - TELEMETRY.md — Telemetry
+  - contributing/
+    - ARCHITECTURE.md — rtk Architecture Documentation
+    - CODING_PRACTICES.md — RTK Coding Practices v1.0
+    - TECHNICAL.md — RTK Technical Documentation
+  - guide/
+    - analytics/
+      - discover.md — Discover and Session
+      - gain.md — Token Savings Analytics
+    - getting-started/
+      - configuration.md — Configuration
+      - embedding.md — Embedding rtk in your own agent harness
+      - installation.md — Installation
+      - quick-start.md — Quick Start
+      - supported-agents.md — Supported Agents
+    - index.md — RTK — Rust Token Killer
+    - pipelines/
+      - commands.md — Pipeline Commands
+      - conditions.md — Conditions and Judges
+      - directives.md — Directives
+      - errors.md — Errors and Warnings
+      - methods.md — Methods
+      - overview.md — The RTK pipeline
+      - plugins.md — Plugins — your own methods and task kinds
+      - reference-pipelines.md — Reference Pipelines
+      - tasks.md — Tasks and Upstreams
+      - writing-pipelines.md — Writing a Pipeline
+    - proxy/
+      - compression.md — What the Proxy Compresses
+      - configuration.md — Proxy Configuration
+      - overview.md — RTK Proxy
+    - resources/
+      - agent-coverage.md — Agent Coverage
+      - editions.md — Editions and Licensing
+      - savings-explained.md — How RTK Savings Work
+      - telemetry.md — Telemetry & Privacy
+      - troubleshooting.md — Troubleshooting
+      - what-rtk-covers.md — What RTK Optimizes
+  - maintainers/MAINTAINERS_APPLY.md — RTK Maintainers Application
+  - usage/
+    - AUDIT_GUIDE.md — RTK Token Savings Audit Guide
+    - FEATURES.md — RTK - Complete Feature Reference
+    - TRACKING.md — RTK Tracking
+
+## Key Conventions
+
+- `[limits] truncate_lines` defaults to `false`: filters simplify output but never drop trailing lines.
+- Display caps are resolved through `core::truncate::cap(base)`; do not call raw constants at new cap sites.
+- Upstream tests asserting capped shapes get `truncate_lines = true` from `src/core/test_isolation/scratch.rs`; tests for the default-off path write their own `config.toml`.
+
+## 模块
+
+- Formula/rtk.rb — typed: false
+- build.rs
+- engine/
+  - src/
+    - block.rs
+    - chain.rs
+    - directive.rs
+    - harness.rs
+    - lib.rs
+    - marker.rs
+    - method.rs
+    - methods/
+      - ansi.rs — //! `ansi` layer: strips ANSI escape codes. Wraps `utils::strip_ansi`
+      - base64_elide.rs — //! `base64-elide` layer: replaces long base64 runs with a size marker
+      - cap.rs — //! `cap` layer: bounds runaway terminal outputs, tail-biased
+      - dedup.rs — //! `dedup` layer: collapses runs of identical adjacent lines
+      - grep_group.rs — //! `grep-group` layer: groups `path:line:content` match lines by file
+      - lockfile.rs — //! `lockfile` layer: summarizes package lockfiles to `name@version` lists
+      - md_slim.rs — //! `md-slim` layer: conservative markdown slimming for web content
+      - minify_json.rs — //! `minify-json` layer: lossless JSON compaction via serde_json re-serializatio
+      - mod.rs
+      - progress.rs — //! `progress` layer: collapses CR-overwrite progress frames
+      - rle.rs
+      - shape.rs
+      - strip_line_numbers.rs
+      - toon.rs — //! `toon` layer: shape-gated TOON encoding for JSON content
+      - truncate.rs — //! `truncate` layer: per-line char cap (`utils::truncate`) + line windowing
+      - web_md.rs — //! `web-md` layer: HTML → Markdown conversion via `htmd`
+    - pipeline/
+      - builtins.rs
+      - conditions.rs
+      - dependency.rs
+      - diag.rs
+      - eval.rs
+      - mod.rs
+      - position.rs
+      - resolve.rs
+      - schema.rs
+      - validate.rs
+    - process.rs
+    - registry.rs
+    - shape.rs — //! Layer 1+2 of shape-aware compression: normalise presentation artifacts,
+    - strategy.rs — //! Layer 3 of shape-aware compression: a lossless RLE pre-pass, then a
+    - task.rs
+    - testutil.rs
+    - text.rs
+    - tokens.rs
+- hooks/
+  - claude/
+    - rtk-rewrite.sh — rtk-hook-version: 4
+    - test-rtk-rewrite.sh — Test suite for rtk-rewrite.sh
+  - copilot/test-rtk-rewrite.sh — Test suite for rtk hook (cross-platform preToolUse handler)
+  - cursor/rtk-rewrite.sh — rtk-hook-version: 1
+  - hermes/rtk-rewrite/__init__.py — Hermes plugin adapter for RTK command rewriting
+  - opencode/
+    - rtk.test.mjs
+    - rtk.ts
+  - pi/rtk.ts — // RTK Pi extension — rewrites bash commands to use rtk for token savings
+- install.sh — rtk installer - https://github.com/rtk-ai/rtk
+- openclaw/index.ts — RTK Rewrite Plugin for OpenClaw
+- plugin/src/lib.rs
+- proxy/
+  - src/
+    - ccr_forward.rs — //! CCR forward: resolves the retrieve-round loop against the real upstream,
+    - config.rs — //! Proxy configuration
+    - context_analysis.rs — //! Context-composition analysis
+    - engine_rules.rs — //! Boot-time `proxy.request.*` rule resolution — the proxy-site adapter
+    - error.rs — //! Unified error type for the proxy, convertible into HTTP responses
+    - extract.rs — //! Cross-dialect extraction helpers: pull model, prompt text, token usage and
+    - forward.rs — //! Transparent forwarding of an intercepted request to the real upstream
+    - lib.rs — //! rtk-proxy — the local LLM proxy behind `rtk llm-proxy`
+    - main.rs — //! `rtk-proxy` — the daemon behind `rtk llm-proxy`
+    - memory.rs — //! Permanent memory backed by ICM (`icm-core` / `icm-store`): CCR's cache
+    - metrics.rs — //! Prometheus exposition — one metrics formatter, meant to be shared with any
+    - model.rs — //! Shared domain model for intercepted traffic
+    - models.rs — //! Model registry: the single source of truth for model family and
+    - pipeline/
+      - cache_align.rs — //! Cache-alignment transform (lossless)
+      - ccr/
+        - anthropic.rs — //! Anthropic dialect of CCR: `tool_use`/`tool_result` content blocks,
+        - content.rs
+        - mod.rs — //! CCR — Compress-Cache-Retrieve: a **reversible** context-compression lever
+        - openai.rs — //! OpenAI dialect of CCR: `role: "tool"` messages (the `tool_result`
+        - profile.rs — //! Layer P: the one agent-specific layer. Content classification needs no
+        - strategy.rs
+      - engine_methods.rs
+      - image_opt.rs — //! Image optimization transform
+      - ingest_filter.rs — //! Tool-result / tool-use ingest filter: deterministic, cache-safe compression
+      - level.rs — //! Shared compression-level scale used by the level-based transforms
+      - mod.rs — //! Transformation pipeline
+      - model_route.rs — //! `proxy.request.model` — send some requests to a different upstream
+      - normalize.rs — //! Category A: irreversible-but-inert normalisation of tool results
+      - pixel_compress.rs — //! Pixel-compress: EXPERIMENTAL, off by default. Renders an eligible
+      - redact.rs — //! Secret-redaction transform: scrubs obvious credential patterns from the
+    - pricing.rs — //! Optional cost estimation. rtk ships **no prices**: the model registry
+    - relayed_auth.rs — //! The credential a local worker can borrow instead of being given one
+    - server.rs — //! The proxy's HTTP router: the two provider-compatible intercept endpoints,
+    - service/
+      - linux.rs — //! systemd `--user` unit at `~/.config/systemd/user/rtk-proxy.service`. Logs
+      - macos.rs — //! launchd user agent: a plist under `~/Library/LaunchAgents/`, loaded with
+      - mod.rs — //! Install/uninstall/status/logs for a per-user background
+      - unsupported.rs — //! Fallback for platforms without a service-management implementation (e.g
+      - windows.rs — //! Windows Task Scheduler, user-level (no admin): an "at log on" task running
+      - windows_task.rs
+    - settings.rs — //! Runtime-mutable settings
+    - store.rs — //! Minimal usage store: a single SQLite table recording one
+    - tokenizer.rs — //! Token counting via a real BPE tokenizer (tiktoken `o200k_base`)
+- scripts/
+  - benchmark/
+    - cleanup.ts — Delete the RTK test VM
+    - lib/
+      - report.ts — Report generation for RTK integration test results
+      - test.ts — Test helpers for RTK integration testing
+      - vm.ts — Multipass VM management for RTK integration testing
+    - rebuild.ts — Fast rebuild: reuse existing VM, just transfer source and recompile
+    - run.ts — RTK Full Integration Test Suite — Multipass VM
+  - benchmark-sessions/lib/runner.py
+  - benchmark.sh
+  - check-installation.sh — RTK Installation Verification Script
+  - check-test-presence.sh
+  - install-local.sh — Install RTK from a local release build (builds from source, no network download)
+  - rtk-economics.sh — rtk-economics.sh
+  - test-all.sh — RTK Smoke Test Suite
+  - test-aristote.sh — RTK Smoke Tests — Aristote Project (Vite + React + TS + ESLint)
+  - test-install.sh — Tests for install.sh
+  - test-ruby.sh — RTK Smoke Tests — Ruby (RSpec, RuboCop, Minitest, Bundle)
+  - test-tracking.sh — Test tracking end-to-end: run commands, verify they appear in rtk gain --history
+  - update-readme-metrics.sh
+  - validate-docs.sh
+- src/
+  - analytics/
+    - cc_economics.rs — //! Claude Code Economics: Spending vs Savings Analysis
+    - ccusage.rs — //! Parses Claude Code spending data for economics reporting
+    - gain.rs — //! Shows users how many tokens RTK has saved them over time
+    - gain_tui.rs — //! `rtk gain --watch`: a live, full-screen dashboard over the same two
+    - mod.rs — //! Token savings analytics and cost reporting
+    - session_cmd.rs — //! Compares RTK-routed vs raw commands in a coding session
+  - cmds/
+    - cloud/
+      - aws_cmd.rs — //! AWS CLI output compression
+      - container.rs — //! Filters Docker and kubectl output into compact summaries
+      - curl_cmd.rs — //! Runs curl and condenses long output for human consumption
+      - mod.rs
+      - psql_cmd.rs — //! PostgreSQL client (psql) output compression
+      - wget_cmd.rs
+    - dotnet/
+      - binlog.rs — //! Reads MSBuild binary log files and extracts errors and test results
+      - dotnet_cmd.rs — //! Filters dotnet CLI output — build, test, and format results
+      - dotnet_format_report.rs — //! Parses dotnet format JSON reports into compact summaries
+      - dotnet_trx.rs — //! Parses .trx test result files (Visual Studio XML format) into compact summar
+      - mod.rs
+    - git/
+      - diff_cmd.rs — //! Compares two files and shows only the changed lines
+      - gh_cmd.rs — //! GitHub CLI (gh) command output compression
+      - git_cmd.rs — //! Filters git output — log, status, diff, and more — keeping just the essentia
+      - glab_cmd.rs — //! GitLab CLI (glab) command output compression
+      - gt_cmd.rs — //! Filters Graphite (gt) CLI output for stacking workflows
+      - mod.rs
+    - go/
+      - go_cmd.rs — //! Filters Go command output — test results, build errors, vet warnings
+      - golangci_cmd.rs — //! Filters golangci-lint output, grouping issues by rule
+      - mod.rs
+    - js/
+      - bun_cmd.rs — //! Filters bun output — install logs, package lists, and pm commands
+      - deno_cmd.rs — //! Filters deno output — lint, check, and task command output
+      - lint_cmd.rs — //! Filters ESLint and Biome linter output, grouping violations by rule
+      - mod.rs
+      - next_cmd.rs — //! Filters Next.js build output down to route metrics and bundle sizes
+      - ng_cmd.rs — //! Compacts Angular build table padding without discarding bundles or diagnosti
+      - npm_cmd.rs — //! Filters npm output and auto-injects the "run" subcommand when appropriate
+      - playwright_cmd.rs — //! Filters Playwright E2E test output to show only failures
+      - pnpm_cmd.rs — //! Filters pnpm output — dependency trees, install logs, outdated packages
+      - prettier_cmd.rs — //! Filters Prettier output to show only files that need formatting
+      - prisma_cmd.rs — //! Filters Prisma CLI output by stripping ASCII art and verbose decoration
+      - tsc_cmd.rs — //! Filters TypeScript compiler errors, grouping them by file and error code
+      - vitest_cmd.rs — //! Filters Vitest test output to show only failures
+    - jvm/
+      - gradlew_cmd.rs
+      - mod.rs
+      - mvn_cmd.rs — //! Apache Maven filter — Surefire/Failsafe block collapse, compile error/warnin
+    - mod.rs — //! Command filter modules organized by language ecosystem
+    - php/
+      - artisan_cmd.rs — //! Laravel Artisan output cleanup helpers
+      - ecs_cmd.rs — //! EasyCodingStandard output filter
+      - mod.rs
+      - paratest_cmd.rs — //! ParaTest runner filter
+      - pest_cmd.rs — //! Pest test runner filter
+      - php_cmd.rs — //! PHP command filter: syntax-check summaries and generic cleanup
+      - phpstan_cmd.rs — //! PHPStan static analysis filter
+      - phpt_cmd.rs — //! Filters `php run-tests.php` output to a compact summary with failure diffs
+      - phpunit_cmd.rs — //! PHPUnit output filter
+      - pint_cmd.rs — //! Laravel Pint (PHP-CS-Fixer wrapper) output filter
+      - test_output.rs — //! Shared compact output filtering for PHP test runners
+      - utils.rs
+    - python/
+      - mod.rs
+      - mypy_cmd.rs — //! Filters mypy type-checking output, grouping errors by file
+      - pip_cmd.rs — //! Filters pip and uv package manager output
+      - pytest_cmd.rs — //! Filters pytest output to show only failures and the summary line
+      - ruff_cmd.rs — //! Filters Ruff linter and formatter output
+      - sqlfluff_cmd.rs — //! Filters SQLFluff SQL linter output
+      - uv_cmd.rs — //! Filters `uv run` output while preserving uv-managed environment semantics
+    - ruby/
+      - mod.rs
+      - rake_cmd.rs — //! Minitest output filter for `rake test` and `rails test`
+      - rspec_cmd.rs — //! RSpec test runner filter
+      - rubocop_cmd.rs — //! RuboCop linter filter
+    - rust/
+      - cargo_cmd.rs — //! Filters cargo output — build errors, test results, clippy warnings
+      - mod.rs
+      - runner.rs — //! Argv and explicit-shell wrappers over the shared err/test command runners in
+    - scala/
+      - mod.rs
+      - sbt_cmd.rs
+    - system/
+      - ast_grep_cmd.rs — //! Filters `ast-grep run` plain-mode output by grouping matches by file and
+      - constants.rs
+      - ctest_cmd.rs — //! Compact CTest output while preserving failing-test details
+      - deps.rs — //! Summarizes project dependencies from lock files and manifests
+      - env_cmd.rs — //! Filters environment variables, compacting noise
+      - find_cmd.rs — //! Filters find results by grouping files by directory
+      - format_cmd.rs — //! Runs code formatters (Prettier, Ruff) and shows only files that changed
+      - json_cmd.rs — //! Inspects JSON structure without showing values, saving tokens on large paylo
+      - local_llm.rs — //! Summarizes source files using heuristic analysis — no external model needed
+      - log_cmd.rs — //! Deduplicates repeated log lines and shows counts instead
+      - ls.rs — //! Filters directory listings into a compact tree format
+      - mod.rs
+      - nix_cmd.rs — //! Compact `nix search` output. Every other nix command, and a search with
+      - pipe_cmd.rs
+      - read.rs — //! Reads source files with optional language-aware filtering to strip boilerpla
+      - search.rs — //! Shared search-output filter for `rtk grep` and `rtk rg`
+      - summary.rs — //! Runs a command and produces a heuristic summary of its output
+      - tree.rs — //! tree command - proxy to native tree with token-optimized output
+      - wc_cmd.rs — //! Compact filter for `wc` — strips redundant paths and alignment padding
+  - core/
+    - arg_tokenizer/
+      - differential.rs — //! Exhaustive differential test: every arg vector up to four tokens drawn from
+      - frozen.rs — //! Frozen copy of this module as it stood before `Dialect` became a struct of a
+    - arg_tokenizer.rs — //! Shared tokenizer for re-classifying an already-`--`-restored passthrough arg
+    - args_utils.rs — //! Utility functions for argument handling, particularly for restoring "--" esc
+    - ask.rs — //! Terminal questions shared by every interactive command: an arrow-key menu
+    - call_context.rs
+    - classify.rs — //! Host side of `[classifier.*]`: asks the bound upstream the typed
+    - config.rs — //! Reads user settings from config.toml
+    - constants.rs
+    - db.rs — //! SQLite plumbing shared by rtk's databases (tracking, recall): the private
+    - deps.rs — //! Local services a pipeline declares under `[dependency.<name>]`. Only
+    - display_helpers.rs — //! Formats token counts and savings tables for terminal display
+    - file_access.rs — //! Who can reach a file: its rwx bits, owner and group on Unix, with its ACL on
+    - filter.rs — //! Strips comments and boilerplate from source code to save tokens
+    - guard.rs — //! Never-worse output guard: RTK never emits more tokens than the raw command
+    - http.rs — //! Per-request settings shared by RTK's outbound HTTP calls
+    - invocation.rs — //! Local-only, opaque identifiers for RTK invocations and recall emissions
+    - mod.rs — //! Building blocks shared across all RTK modules
+    - pipeline_catalog.rs — //! The reviewed-pipeline catalog published at rtk-ai.app/pipelines: fetched
+    - pipeline_cmd.rs — //! `rtk pipeline` and `rtk methods` command surface over the engine
+    - pipeline_config.rs — //! Resolves and loads the pipeline file set for the engine. The engine stays
+    - pipeline_config_oss.rs — //! Pipeline surface for the Apache-2.0 edition, which has no engine to ask
+    - pipeline_log.rs — //! The opt-in pipeline decision log
+    - pipeline_remote.rs — //! Remote pipeline sharing over GitHub: one public repo per pipeline in the
+    - plugins_cmd.rs
+    - process.rs — //! Process and download helpers for the rtk-proxy binary rtk installs: find the
+    - proxy_download.rs — //! Fetches the `rtk-proxy` daemon of this rtk's version into rtk's data folder,
+    - retriever.rs — //! Content-addressed recall store backing `rtk recall`
+    - runner.rs — //! Shared command execution skeleton for filter modules
+    - shell/label_scan.rs — //! Enforces the rule on [`display_args`](super::display_args): a tracked label
+    - shell.rs — //! Builds direct and explicit-shell commands without guessing the caller's shel
+    - stream.rs
+    - task_cmd.rs — //! Task execution: `rtk <task> ...` delegates work to a cheaper model
+    - tee.rs — //! Recovery-hint dispatch — routes to the sqlite store or legacy tee per `[retr
+    - tee_file.rs — //! Legacy file-based recovery ("tee" mode) — may be deprecated. Prefer the
+    - telemetry.rs — //! Optional usage ping so we know which commands people run most
+    - telemetry_cmd.rs
+    - test_isolation/
+      - mod.rs — //! Keeps the test suite off the developer's own rtk data
+      - scratch.rs — //! A throwaway directory for whatever a test process would otherwise write
+    - toml_filter.rs — //! Applies TOML-defined filter rules to command output
+    - tracking.rs — //! Token savings tracking and analytics system
+    - truncate.rs — //! Global truncation caps shared by every filter. See `src/core/README.md`
+    - user_dirs.rs — //! Where the user's own files live, and the single place that asks `dirs`
+    - user_env.rs — //! The environment variables rtk reads: rtk's own switches (`RTK_TEE=0`,
+    - utils.rs — //! Utility functions for text processing and command execution
+  - discover/
+    - fish_script.rs — //! Classifies unambiguously-fish command strings and wraps them for explicit fi
+    - lexer.rs
+    - mod.rs — //! Scans AI coding sessions to find commands that could benefit from RTK filter
+    - provider.rs — //! Reads Claude Code session logs from disk and streams their command history
+    - registry.rs — //! Matches shell commands against known RTK rewrite rules to decide how to hand
+    - report.rs — //! Data types for reporting which commands RTK can and cannot optimize
+    - rules.rs
+    - shell_wrapper.rs — //! Parses the conservative subset of quoted shell -c wrappers that RTK can rewr
+  - example_plugins.rs
+  - hooks/
+    - constants.rs
+    - decision.rs — //! The single place RTK decides what a hook should do with a command
+    - hook_audit_cmd.rs — //! Audits hook activity logs to show what commands were rewritten and when
+    - hook_check.rs — //! Detects whether RTK hooks are installed and warns if they are outdated
+    - hook_cmd/claude_pipeline.rs
+    - hook_cmd.rs — //! Processes incoming hook calls from AI agents and rewrites commands on the fl
+    - init/
+      - agents_md.rs — //! Instructions-file block helpers shared by every agent that writes one (RTK b
+      - antigravity.rs — //! Google Antigravity support: transparent command rewriting via PreToolUse lif
+      - claude.rs — //! Claude Code: the default `rtk init` flow -- settings.json hook registration,
+      - codex.rs — //! Codex agent: hook install/uninstall helpers
+      - copilot.rs — //! Copilot agent: hook install/uninstall helpers
+      - cursor.rs — //! Cursor agent: hook install/uninstall helpers
+      - dependency.rs
+      - droid.rs — //! Droid agent: hook install/uninstall helpers
+      - gemini.rs — //! Gemini agent: hook install/uninstall helpers
+      - guided.rs — //! `rtk init` without an agent. In a terminal it shows a checkbox menu of the
+      - hermes.rs — //! Hermes agent: hook install/uninstall helpers
+      - instructions_agents.rs — //! Instruction-only agents: configured by writing an instructions file, no hook
+      - mod.rs — //! Sets up RTK hooks so AI coding agents automatically route commands through R
+      - opencode.rs — //! OpenCode plugin: install/uninstall helpers
+      - personal.rs — //! Keeps a file a project `rtk init` writes for one person out of commits, the
+      - pi.rs — //! Pi coding agent and Oh My Pi (OMP). Both load the same Pi extension file, so
+      - project_setups.rs — //! The projects whose `.claude/settings.local.json` a project `rtk init` left
+      - trae.rs — //! Trae agent: install/uninstall RTK PreToolUse hooks.json entries
+      - vibe.rs — //! Vibe agent: hook install/uninstall helpers
+    - integrity.rs — //! Detects if someone tampered with the installed hook file
+    - mod.rs — //! Hook installation and lifecycle management for AI coding agents
+    - permissions.rs
+    - permissions_opencode.rs
+    - posthook.rs — //! PostToolUse output filtering for Claude Code — the `hook.after_tool`
+    - rewrite_cmd.rs — //! Translates a raw shell command into its RTK-optimized equivalent
+    - session_start.rs — //! SessionStart processor: keep the proxy alive for sessions routed through it
+    - trust.rs — //! Controls which project-local TOML filters are allowed to run
+    - verify_cmd.rs — //! Runs TOML filter inline tests to make sure filter rules work correctly
+  - learn/
+    - detector.rs — //! Pattern-matches CLI errors against known correction rules
+    - mod.rs — //! Watches for repeated CLI mistakes in coding sessions and suggests correction
+    - report.rs — //! Formats and persists correction suggestions for the user
+  - lib.rs
+  - llm_proxy.rs — //! `rtk llm-proxy`: lifecycle for the `rtk-proxy` daemon (crate `proxy/`)
+  - main.rs — // musl's built-in malloc is slow for the hook's allocation pattern; see Cargo.t
+  - parser/
+    - formatter.rs — /// Token-efficient formatting trait for canonical types
+    - mod.rs — //! Parser infrastructure for tool output transformation
+    - types.rs — /// Canonical types for tool outputs
+- text/src/lib.rs — //! Text primitives with no domain knowledge, shared by the `rtk` CLI and

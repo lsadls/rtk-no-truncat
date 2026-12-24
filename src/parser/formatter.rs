@@ -2,7 +2,9 @@
 use super::types::*;
 use crate::core::truncate::CAP_INVENTORY;
 
-const MAX_DEPS_LISTING: usize = CAP_INVENTORY;
+fn max_deps_listing() -> usize {
+    crate::core::truncate::cap(CAP_INVENTORY)
+}
 
 /// Output formatting modes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,15 +60,19 @@ impl TokenFormatter for TestResult {
 
         if !self.failures.is_empty() {
             lines.push(String::new());
-            for (idx, failure) in self.failures.iter().enumerate().take(5) {
+            let max_failures = crate::core::truncate::cap(5);
+            for (idx, failure) in self.failures.iter().enumerate().take(max_failures) {
                 lines.push(format!("{}. {}", idx + 1, failure.test_name));
                 for line in failure.error_message.lines() {
                     lines.push(format!("   {}", line));
                 }
             }
 
-            if self.failures.len() > 5 {
-                lines.push(format!("\n... +{} more failures", self.failures.len() - 5));
+            if self.failures.len() > max_failures {
+                lines.push(format!(
+                    "\n... +{} more failures",
+                    self.failures.len() - max_failures
+                ));
             }
         }
 
@@ -94,8 +100,12 @@ impl TokenFormatter for TestResult {
                 ));
                 lines.push(format!("   {}", failure.error_message));
                 if let Some(stack) = &failure.stack_trace {
-                    let stack_preview: String =
-                        stack.lines().take(3).collect::<Vec<_>>().join("\n   ");
+                    let max_stack = crate::core::truncate::cap(3);
+                    let stack_preview: String = stack
+                        .lines()
+                        .take(max_stack)
+                        .collect::<Vec<_>>()
+                        .join("\n   ");
                     lines.push(format!("   {}", stack_preview));
                 }
             }
@@ -131,14 +141,14 @@ impl TokenFormatter for DependencyState {
         if is_listing {
             let total = self.total_packages.max(self.dependencies.len());
             let mut lines = vec![format!("{} packages", total)];
-            for dep in self.dependencies.iter().take(MAX_DEPS_LISTING) {
+            for dep in self.dependencies.iter().take(max_deps_listing()) {
                 let dev = if dep.dev_dependency { " (dev)" } else { "" };
                 lines.push(format!("  {} {}{}", dep.name, dep.current_version, dev));
             }
-            if self.dependencies.len() > MAX_DEPS_LISTING {
+            if self.dependencies.len() > max_deps_listing() {
                 lines.push(format!(
                     "  ... +{} more",
-                    self.dependencies.len() - MAX_DEPS_LISTING
+                    self.dependencies.len() - max_deps_listing()
                 ));
             }
             return lines.join("\n");
@@ -153,7 +163,8 @@ impl TokenFormatter for DependencyState {
             self.outdated_count, self.total_packages
         )];
 
-        for dep in self.dependencies.iter().take(10) {
+        let max_outdated = crate::core::truncate::cap(10);
+        for dep in self.dependencies.iter().take(max_outdated) {
             if let Some(latest) = &dep.latest_version
                 && &dep.current_version != latest
             {
@@ -164,8 +175,11 @@ impl TokenFormatter for DependencyState {
             }
         }
 
-        if self.outdated_count > 10 {
-            lines.push(format!("\n... +{} more", self.outdated_count - 10));
+        if self.outdated_count > max_outdated {
+            lines.push(format!(
+                "\n... +{} more",
+                self.outdated_count - max_outdated
+            ));
         }
 
         lines.join("\n")

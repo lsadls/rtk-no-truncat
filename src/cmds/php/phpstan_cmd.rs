@@ -174,8 +174,8 @@ pub(crate) fn filter_phpstan_json(output: &str) -> String {
     let mut files_vec: Vec<(&String, &PhpstanFile)> = phpstan.files.iter().collect();
     files_vec.sort_by(|a, b| b.1.errors.cmp(&a.1.errors).then(a.0.cmp(b.0)));
 
-    let max_files = 10;
-    let max_messages_per_file = 5;
+    let max_files = crate::core::truncate::cap(10);
+    let max_messages_per_file = crate::core::truncate::cap(5);
 
     for (path, file) in files_vec.iter().take(max_files) {
         let short = compact_php_path(path);
@@ -222,14 +222,15 @@ pub(crate) fn filter_phpstan_text(output: &str) -> String {
             || t.starts_with("sh: ")
             || t.starts_with("bash: ")
         {
-            let error_lines: Vec<&str> = output.trim().lines().take(20).collect();
+            let max_lines = crate::core::truncate::cap(20);
+            let error_lines: Vec<&str> = output.trim().lines().take(max_lines).collect();
             let truncated = error_lines.join("\n");
             let total_lines = output.trim().lines().count();
-            if total_lines > 20 {
+            if total_lines > max_lines {
                 return format!(
                     "PHPStan error:\n{}\n... ({} more lines)",
                     truncated,
-                    total_lines - 20
+                    total_lines - max_lines
                 );
             }
             return format!("PHPStan error:\n{}", truncated);

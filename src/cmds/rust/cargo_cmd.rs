@@ -254,7 +254,14 @@ impl CargoTestHandler {
                     .lines()
                     .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("Compiling"))
                     .collect();
-                let last5: Vec<&str> = meaningful.iter().rev().take(5).rev().copied().collect();
+                let max_tail = crate::core::truncate::cap(5);
+                let last5: Vec<&str> = meaningful
+                    .iter()
+                    .rev()
+                    .take(max_tail)
+                    .rev()
+                    .copied()
+                    .collect();
                 return Some(format!("{}\n", last5.join("\n")));
             }
         }
@@ -671,8 +678,8 @@ fn filter_cargo_install(output: &str) -> String {
             ));
         }
 
-        const MAX_INSTALL_ERRORS: usize = CAP_ERRORS;
-        for (i, err) in errors.iter().enumerate().take(MAX_INSTALL_ERRORS) {
+        let max_install_errors = crate::core::truncate::cap(CAP_ERRORS);
+        for (i, err) in errors.iter().enumerate().take(max_install_errors) {
             result.push_str(err);
             result.push('\n');
             if i < errors.len() - 1 {
@@ -680,10 +687,10 @@ fn filter_cargo_install(output: &str) -> String {
             }
         }
 
-        if errors.len() > MAX_INSTALL_ERRORS {
+        if errors.len() > max_install_errors {
             result.push_str(&format!(
                 "\n… +{} more issues\n",
-                errors.len() - MAX_INSTALL_ERRORS
+                errors.len() - max_install_errors
             ));
             let all_errors = errors.join("\n\n");
             if let Some(hint) = crate::core::tee::force_tee_hint(&all_errors, "cargo-build-errors")
@@ -1062,27 +1069,29 @@ fn cargo_build_failure_summary(
             label, errors, warnings, compiled
         )
     };
+    let cap_errors = crate::core::truncate::cap(CAP_ERRORS);
+    let cap_warnings = crate::core::truncate::cap(CAP_WARNINGS);
     if !json.errors.is_empty() {
-        let shown: Vec<String> = json.errors.iter().take(CAP_ERRORS).cloned().collect();
+        let shown: Vec<String> = json.errors.iter().take(cap_errors).cloned().collect();
         out.push_str(&join_with_overflow(
             &shown,
             json.errors.len(),
-            CAP_ERRORS,
+            cap_errors,
             "errors",
         ));
         out.push('\n');
     }
     if !json.warnings.is_empty() {
-        let shown: Vec<String> = json.warnings.iter().take(CAP_WARNINGS).cloned().collect();
+        let shown: Vec<String> = json.warnings.iter().take(cap_warnings).cloned().collect();
         out.push_str(&join_with_overflow(
             &shown,
             json.warnings.len(),
-            CAP_WARNINGS,
+            cap_warnings,
             "warnings",
         ));
         out.push('\n');
     }
-    if json.errors.len() > CAP_ERRORS || json.warnings.len() > CAP_WARNINGS {
+    if json.errors.len() > cap_errors || json.warnings.len() > cap_warnings {
         let full = json
             .errors
             .iter()
@@ -1142,18 +1151,18 @@ fn filter_cargo_build_labeled(output: &str, label: &'static str, exit_code: i32)
 
     let mut result =
         cargo_build_failure_summary(handler.compiled, errors, warnings, &json, label, exit_code);
-    const MAX_CHECK_BLOCKS: usize = CAP_ERRORS;
-    for (i, blk) in blocks.iter().enumerate().take(MAX_CHECK_BLOCKS) {
+    let max_check_blocks = crate::core::truncate::cap(CAP_ERRORS);
+    for (i, blk) in blocks.iter().enumerate().take(max_check_blocks) {
         result.push_str(&blk.join("\n"));
         result.push('\n');
         if i < blocks.len() - 1 {
             result.push('\n');
         }
     }
-    if blocks.len() > MAX_CHECK_BLOCKS {
+    if blocks.len() > max_check_blocks {
         result.push_str(&format!(
             "\n… +{} more issues\n",
-            blocks.len() - MAX_CHECK_BLOCKS
+            blocks.len() - max_check_blocks
         ));
         let all_blocks: String = blocks
             .iter()
@@ -1352,14 +1361,14 @@ pub(crate) fn filter_cargo_test(output: &str) -> String {
 
     if !failures.is_empty() {
         result.push_str(&format!("FAILURES ({}):\n", failures.len()));
-        const MAX_FAILURES: usize = CAP_WARNINGS;
-        for (i, failure) in failures.iter().enumerate().take(MAX_FAILURES) {
+        let max_failures = crate::core::truncate::cap(CAP_WARNINGS);
+        for (i, failure) in failures.iter().enumerate().take(max_failures) {
             result.push_str(&format!("{}. {}\n", i + 1, truncate(failure, 200)));
         }
-        if failures.len() > MAX_FAILURES {
+        if failures.len() > max_failures {
             result.push_str(&format!(
                 "\n… +{} more failures\n",
-                failures.len() - MAX_FAILURES
+                failures.len() - max_failures
             ));
             let all_failures = failures.join("\n\n");
             if let Some(hint) =
@@ -1395,7 +1404,8 @@ pub(crate) fn filter_cargo_test(output: &str) -> String {
             .lines()
             .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("Compiling"))
             .collect();
-        for line in meaningful.iter().rev().take(5).rev() {
+        let max_tail = crate::core::truncate::cap(5);
+        for line in meaningful.iter().rev().take(max_tail).rev() {
             result.push_str(&format!("{}\n", line));
         }
     }
@@ -1516,18 +1526,18 @@ fn filter_cargo_clippy(output: &str) -> String {
 
     // Show full error blocks so developers can see what needs fixing
     if !error_blocks.is_empty() {
-        const MAX_CLIPPY_ERRORS: usize = CAP_WARNINGS;
+        let max_clippy_errors = crate::core::truncate::cap(CAP_WARNINGS);
         result.push_str("\nErrors:\n");
-        for block in error_blocks.iter().take(MAX_CLIPPY_ERRORS) {
+        for block in error_blocks.iter().take(max_clippy_errors) {
             for block_line in block {
                 result.push_str(&format!("  {}\n", truncate(block_line, 160)));
             }
             result.push('\n');
         }
-        if error_blocks.len() > MAX_CLIPPY_ERRORS {
+        if error_blocks.len() > max_clippy_errors {
             result.push_str(&format!(
                 "  … +{} more errors\n",
-                error_blocks.len() - MAX_CLIPPY_ERRORS
+                error_blocks.len() - max_clippy_errors
             ));
             let all_blocks: String = error_blocks
                 .iter()
@@ -1545,26 +1555,30 @@ fn filter_cargo_clippy(output: &str) -> String {
     let mut rule_counts: Vec<_> = by_rule.iter().collect();
     rule_counts.sort_by_key(|b| std::cmp::Reverse(b.1.len()));
 
-    const MAX_RULES: usize = CAP_LIST;
-    for (rule, locations) in rule_counts.iter().take(MAX_RULES) {
+    let max_rules = crate::core::truncate::cap(CAP_LIST);
+    for (rule, locations) in rule_counts.iter().take(max_rules) {
         result.push_str(&format!("  {} ({}x)\n", rule, locations.len()));
-        for loc in locations.iter().take(3) {
+        let max_locations = crate::core::truncate::cap(3);
+        for loc in locations.iter().take(max_locations) {
             result.push_str(&format!("    {}\n", loc));
         }
-        if locations.len() > 3 {
-            result.push_str(&format!("    … +{} more\n", locations.len() - 3));
+        if locations.len() > max_locations {
+            result.push_str(&format!(
+                "    … +{} more\n",
+                locations.len() - max_locations
+            ));
         }
     }
 
-    if by_rule.len() > MAX_RULES {
-        result.push_str(&format!("\n… +{} more rules\n", by_rule.len() - MAX_RULES));
+    if by_rule.len() > max_rules {
+        result.push_str(&format!("\n… +{} more rules\n", by_rule.len() - max_rules));
         let all_rules = rule_counts
             .iter()
             .map(|(rule, locs)| format!("{} ({}x)", rule, locs.len()))
             .collect::<Vec<_>>()
             .join("\n");
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&all_rules, "cargo-clippy-rules", MAX_RULES + 1)
+            crate::core::tee::force_tee_tail_hint(&all_rules, "cargo-clippy-rules", max_rules + 1)
         {
             result.push_str(&format!("  {}\n", hint));
         }

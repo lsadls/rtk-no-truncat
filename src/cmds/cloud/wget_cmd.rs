@@ -85,7 +85,7 @@ pub fn run_stdout(url: &str, args: &[String], verbose: u8) -> Result<i32> {
         let total = lines.len();
 
         let mut rtk_output = String::new();
-        if total > 20 {
+        if total > 20 && crate::core::config::truncate_lines_enabled() {
             rtk_output.push_str(&format!(
                 "{} ok | {} lines | {}\n",
                 compact_url(url),

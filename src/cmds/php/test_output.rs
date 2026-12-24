@@ -50,7 +50,7 @@ pub fn filter_test_runner_output(output: &str) -> String {
         return "ok".to_string();
     }
 
-    if lines.len() > 120 {
+    if lines.len() > 120 && crate::core::config::truncate_lines_enabled() {
         let mut reduced = Vec::new();
         reduced.extend(lines.iter().take(80).cloned());
         reduced.push(format!("... +{} more lines", lines.len() - 120));

@@ -11,7 +11,9 @@ use crate::core::utils::{ruby_exec, strip_ansi};
 use anyhow::Result;
 use std::sync::LazyLock;
 
-const MAX_RAKE_FAILURES: usize = CAP_WARNINGS;
+fn max_rake_failures() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 
 /// Decide whether to use `rake test` or `rails test` based on args.
 ///
@@ -202,14 +204,15 @@ fn build_minitest_summary(summary: &str, failures: &[String]) -> String {
 
     result.push('\n');
 
-    for (i, failure) in failures.iter().take(MAX_RAKE_FAILURES).enumerate() {
+    for (i, failure) in failures.iter().take(max_rake_failures()).enumerate() {
         let lines: Vec<&str> = failure.lines().collect();
         // First line is like "  1) Failure:" or "  1) Error:"
         if let Some(header) = lines.first() {
             result.push_str(&format!("{}. {}\n", i + 1, header.trim()));
         }
         // Remaining lines contain test name, file:line, assertion message
-        for line in lines.iter().skip(1).take(4) {
+        let max_detail_lines = crate::core::truncate::cap(4);
+        for line in lines.iter().skip(1).take(max_detail_lines) {
             let trimmed = line.trim();
             if !trimmed.is_empty() {
                 result.push_str(&format!(
@@ -218,15 +221,15 @@ fn build_minitest_summary(summary: &str, failures: &[String]) -> String {
                 ));
             }
         }
-        if i < failures.len().min(MAX_RAKE_FAILURES) - 1 {
+        if i < failures.len().min(max_rake_failures()) - 1 {
             result.push('\n');
         }
     }
 
-    if failures.len() > MAX_RAKE_FAILURES {
+    if failures.len() > max_rake_failures() {
         result.push_str(&format!(
             "\n... +{} more failures\n",
-            failures.len() - MAX_RAKE_FAILURES
+            failures.len() - max_rake_failures()
         ));
     }
 

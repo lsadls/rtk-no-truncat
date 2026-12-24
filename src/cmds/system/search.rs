@@ -1005,7 +1005,7 @@ pub fn run(
 
     let has_context = detected_flags.context;
 
-    let per_file = config::limits().grep_max_per_file;
+    let per_file = crate::core::truncate::cap(config::limits().grep_max_per_file);
     let mut files: Vec<_> = by_file.iter().collect();
     files.sort_by_key(|(f, _)| *f);
 

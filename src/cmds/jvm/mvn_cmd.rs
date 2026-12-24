@@ -22,7 +22,9 @@ use std::sync::LazyLock;
 
 /// Cap on emitted failing test-class blocks and `[ERROR] Failures:` summary
 /// entries — test-failure cap class, same binding as pytest/rspec/rake/runner.
-const MAX_MVN_FAILING_CLASSES: usize = CAP_WARNINGS;
+fn max_mvn_failing_classes() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 
 /// Hard cap on [`Lanes`] growth. Real reactors have a bounded module count
 /// (dozens, not thousands); 256 is generous headroom above any real build.
@@ -600,7 +602,7 @@ fn keep_outside_block(line: &str, gate_building: bool) -> bool {
 ///   - in-block buffering until the next CLOSE line
 ///   - CLOSE with `Failures > 0` or `Errors > 0` → yields
 ///     [`SurefireStep::FailingClose`] so the outer loop can decide whether to
-///     emit (this seam enforces [`MAX_MVN_FAILING_CLASSES`])
+///     emit (this seam enforces [`max_mvn_failing_classes()`])
 ///   - failure-trail handling for the exception/user-frame trail Surefire 3.x
 ///     emits **after** the close line, terminated by a blank line. Framework
 ///     frames (junit, jdk.proxy, java.base, etc.) are stripped from both the
@@ -887,7 +889,7 @@ impl<'a> SurefireBlock<'a> {
 /// The aggregate `[ERROR] Tests run:` line is matched by `AGG` and kept; the
 /// `[ERROR]   ` entries are kept by the catch-all `[ERROR]` keeper. On builds
 /// with hundreds of failures this can be quite large. Cap entries at
-/// [`MAX_MVN_FAILING_CLASSES`] and emit `\n… +N more failures\n` immediately
+/// [`max_mvn_failing_classes()`] and emit `\n… +N more failures\n` immediately
 /// before the `Tests run:` aggregate when entries were dropped.
 ///
 /// The *budget* (`emitted`, how many entries may still be kept) behaves
@@ -1377,7 +1379,7 @@ fn drive_surefire_line<'a>(
 /// English-footer guard: if no `BUILD SUCCESS`/`BUILD FAILURE` line is present,
 /// return the ANSI-stripped raw input (non-English locale or truncated output).
 pub fn filter_surefire(raw: &str, daemon: bool) -> String {
-    filter_surefire_with_cap(raw, MAX_MVN_FAILING_CLASSES, daemon)
+    filter_surefire_with_cap(raw, max_mvn_failing_classes(), daemon)
 }
 
 fn filter_surefire_with_cap(raw: &str, cap: usize, daemon: bool) -> String {
@@ -1626,7 +1628,7 @@ pub fn filter_compile(raw: &str, daemon: bool) -> String {
 /// Outside any Surefire block, applies the unified keep-list (compile keepers
 /// + install/artifact lines).
 pub fn filter_package(raw: &str, daemon: bool) -> String {
-    filter_package_with_cap(raw, MAX_MVN_FAILING_CLASSES, daemon)
+    filter_package_with_cap(raw, max_mvn_failing_classes(), daemon)
 }
 
 fn filter_package_with_cap(raw: &str, cap: usize, daemon: bool) -> String {
@@ -5730,8 +5732,8 @@ mod tests {
         i.push_str("[INFO] BUILD FAILURE\n");
 
         let mut lanes = Lanes::new();
-        let mut classes = FailingClassCap::new(MAX_MVN_FAILING_CLASSES);
-        let mut summary = FailuresSummaryCap::new(MAX_MVN_FAILING_CLASSES, true);
+        let mut classes = FailingClassCap::new(max_mvn_failing_classes());
+        let mut summary = FailuresSummaryCap::new(max_mvn_failing_classes(), true);
         let mut out = String::new();
         for line in i.lines() {
             drive_surefire_line(&mut lanes, line, &mut classes, &mut summary, true, &mut out);

@@ -313,7 +313,8 @@ fn filter_sbt_test(output: &str) -> String {
         if !error_lines.is_empty() {
             let mut result = String::from("sbt test: errors\n");
             result.push_str("═══════════════════════════════════════\n");
-            for line in error_lines.iter().take(20) {
+            let max_errors = crate::core::truncate::cap(20);
+            for line in error_lines.iter().take(max_errors) {
                 result.push_str(&format!("  {}\n", truncate(line, 120)));
             }
             return result.trim().to_string();
@@ -381,7 +382,8 @@ fn filter_sbt_test(output: &str) -> String {
     // Any remaining [error] lines (e.g. build-level errors)
     if !error_lines.is_empty() {
         result.push('\n');
-        for line in error_lines.iter().take(10) {
+        let max_errors = crate::core::truncate::cap(10);
+        for line in error_lines.iter().take(max_errors) {
             result.push_str(&format!("  {}\n", truncate(line, 120)));
         }
     }
@@ -434,12 +436,16 @@ fn filter_sbt_compile(output: &str) -> String {
         let mut result = format!("sbt compile: {} errors\n", error_lines.len());
         result.push_str("═══════════════════════════════════════\n");
 
-        for (i, error) in error_lines.iter().take(30).enumerate() {
+        let max_errors = crate::core::truncate::cap(30);
+        for (i, error) in error_lines.iter().take(max_errors).enumerate() {
             result.push_str(&format!("{}. {}\n", i + 1, truncate(error, 120)));
         }
 
-        if error_lines.len() > 30 {
-            result.push_str(&format!("\n... +{} more errors\n", error_lines.len() - 30));
+        if error_lines.len() > max_errors {
+            result.push_str(&format!(
+                "\n... +{} more errors\n",
+                error_lines.len() - max_errors
+            ));
         }
 
         return result.trim().to_string();

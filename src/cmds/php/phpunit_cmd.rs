@@ -12,8 +12,12 @@ use anyhow::Result;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const MAX_FAILURES_SHOWN: usize = 10;
-const MAX_DETAIL_LINES_PER_FAILURE: usize = 2;
+fn max_failures_shown() -> usize {
+    crate::core::truncate::cap(10)
+}
+fn max_detail_lines_per_failure() -> usize {
+    crate::core::truncate::cap(2)
+}
 
 // PHPUnit prints each failure heading as "N) Class::method". Anchor to that
 // exact shape so detail lines that merely start with a digit and contain ')'
@@ -139,23 +143,23 @@ fn build_phpunit_summary(output: &str, failures: &[Vec<String>]) -> String {
     }
     result.push('\n');
 
-    for failure_lines in failures.iter().take(MAX_FAILURES_SHOWN) {
+    for failure_lines in failures.iter().take(max_failures_shown()) {
         if let Some(first) = failure_lines.first() {
             result.push_str(&format!("\n{}\n", first));
         }
         for detail in failure_lines
             .iter()
             .skip(1)
-            .take(MAX_DETAIL_LINES_PER_FAILURE)
+            .take(max_detail_lines_per_failure())
         {
             result.push_str(&format!("  {}\n", detail));
         }
     }
 
-    if failures.len() > MAX_FAILURES_SHOWN {
+    if failures.len() > max_failures_shown() {
         result.push_str(&format!(
             "\n... +{} more failures\n",
-            failures.len() - MAX_FAILURES_SHOWN
+            failures.len() - max_failures_shown()
         ));
     }
 

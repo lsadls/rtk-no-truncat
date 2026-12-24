@@ -183,7 +183,9 @@ fn passthrough_gt(subcommand: &str, args: &[String], verbose: u8) -> Result<i32>
 }
 
 // gt log entries are multi-line — trim the list cap to keep token savings above 60%.
-const MAX_LOG_ENTRIES: usize = reduced(CAP_LIST, 5);
+fn max_log_entries() -> usize {
+    crate::core::truncate::cap(reduced(CAP_LIST, 5))
+}
 
 fn filter_gt_log_entries(input: &str) -> String {
     let trimmed = input.trim();
@@ -204,7 +206,7 @@ fn filter_gt_log_entries(input: &str) -> String {
         let processed = truncate(replaced.trim_end(), 120);
         result.push(processed);
 
-        if entry_count >= MAX_LOG_ENTRIES {
+        if entry_count >= max_log_entries() {
             let remaining = lines[i + 1..].iter().filter(|l| is_graph_node(l)).count();
             if remaining > 0 {
                 result.push(format!("... +{} more entries", remaining));

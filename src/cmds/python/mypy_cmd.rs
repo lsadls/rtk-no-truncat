@@ -181,9 +181,10 @@ pub fn filter_mypy_output(output: &str) -> String {
         code_counts.sort_by(|a, b| b.1.cmp(a.1));
 
         if code_counts.len() > 1 {
+            let max_codes = crate::core::truncate::cap(5);
             let codes_str: Vec<String> = code_counts
                 .iter()
-                .take(5)
+                .take(max_codes)
                 .map(|(code, count)| format!("{} ({}x)", code, count))
                 .collect();
             result.push_str(&format!("Top codes: {}\n\n", codes_str.join(", ")));

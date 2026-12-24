@@ -46,7 +46,7 @@ impl Default for FindArgs {
         Self {
             pattern: "*".to_string(),
             path: ".".to_string(),
-            max_results: CAP_INVENTORY,
+            max_results: crate::core::truncate::cap(CAP_INVENTORY),
             max_explicit: false,
             max_depth: None,
             file_type: "f".to_string(),
@@ -272,7 +272,7 @@ fn run_compress(
     if verbose > 0 {
         eprintln!("find: results from find, compressed by rtk");
     }
-    let max_results = max.unwrap_or(CAP_INVENTORY);
+    let max_results = max.unwrap_or_else(|| crate::core::truncate::cap(CAP_INVENTORY));
     let max_explicit = max.is_some();
     let mut cmd = crate::core::utils::resolved_command("find");
     cmd.child_args(options).child_args(paths);

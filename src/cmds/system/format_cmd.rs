@@ -240,15 +240,15 @@ fn filter_black_output(output: &str) -> String {
         ));
 
         if !files_to_format.is_empty() {
-            const MAX_FORMAT_FILES: usize = CAP_WARNINGS;
-            for (i, file) in files_to_format.iter().take(MAX_FORMAT_FILES).enumerate() {
+            let max_format_files = crate::core::truncate::cap(CAP_WARNINGS);
+            for (i, file) in files_to_format.iter().take(max_format_files).enumerate() {
                 result.push_str(&format!("{}. {}\n", i + 1, compact_path(file)));
             }
 
-            if files_to_format.len() > MAX_FORMAT_FILES {
+            if files_to_format.len() > max_format_files {
                 result.push_str(&format!(
                     "\n... +{} more files\n",
-                    files_to_format.len() - MAX_FORMAT_FILES
+                    files_to_format.len() - max_format_files
                 ));
             }
         }

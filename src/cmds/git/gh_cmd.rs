@@ -351,14 +351,14 @@ fn format_pr_list(json: &Value) -> String {
             )
         })
         .collect();
-    const MAX_LIST: usize = CAP_LIST;
-    for line in all_lines.iter().take(MAX_LIST) {
+    let max_list = crate::core::truncate::cap(CAP_LIST);
+    for line in all_lines.iter().take(max_list) {
         out.push_str(&format!("{}\n", line));
     }
-    if all_lines.len() > MAX_LIST {
-        out.push_str(&format!("  … +{} more\n", all_lines.len() - MAX_LIST));
+    if all_lines.len() > max_list {
+        out.push_str(&format!("  … +{} more\n", all_lines.len() - max_list));
         let all_text = all_lines.join("\n");
-        if let Some(hint) = crate::core::tee::force_tee_tail_hint(&all_text, "gh-prs", MAX_LIST + 1)
+        if let Some(hint) = crate::core::tee::force_tee_tail_hint(&all_text, "gh-prs", max_list + 1)
         {
             out.push_str(&format!("  {}\n", hint));
         }
@@ -653,7 +653,8 @@ fn format_pr_status(json: &Value) -> String {
 
     if let Some(created_by) = json["createdBy"].as_array() {
         out.push_str(&format!("Your PRs ({}):\n", created_by.len()));
-        for pr in created_by.iter().take(5) {
+        let max_prs = crate::core::truncate::cap(5);
+        for pr in created_by.iter().take(max_prs) {
             let entry = format_pr_status_entry(pr);
             if !entry.is_empty() {
                 out.push_str(&entry);
@@ -747,15 +748,15 @@ fn format_issue_list(json: &Value) -> String {
             format!("  {} #{} {}", icon, number, truncate(title, 60))
         })
         .collect();
-    const MAX_LIST: usize = CAP_LIST;
-    for line in all_lines.iter().take(MAX_LIST) {
+    let max_list = crate::core::truncate::cap(CAP_LIST);
+    for line in all_lines.iter().take(max_list) {
         out.push_str(&format!("{}\n", line));
     }
-    if all_lines.len() > MAX_LIST {
-        out.push_str(&format!("  … +{} more\n", all_lines.len() - MAX_LIST));
+    if all_lines.len() > max_list {
+        out.push_str(&format!("  … +{} more\n", all_lines.len() - max_list));
         let all_text = all_lines.join("\n");
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&all_text, "gh-issues", MAX_LIST + 1)
+            crate::core::tee::force_tee_tail_hint(&all_text, "gh-issues", max_list + 1)
         {
             out.push_str(&format!("  {}\n", hint));
         }

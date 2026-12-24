@@ -95,15 +95,15 @@ pub fn filter_prettier_output(output: &str) -> String {
                 files_to_format.len()
             ));
 
-            const MAX_PRETTIER_FILES: usize = CAP_WARNINGS;
-            for (i, file) in files_to_format.iter().take(MAX_PRETTIER_FILES).enumerate() {
+            let max_prettier_files = crate::core::truncate::cap(CAP_WARNINGS);
+            for (i, file) in files_to_format.iter().take(max_prettier_files).enumerate() {
                 result.push_str(&format!("{}. {}\n", i + 1, file));
             }
 
-            if files_to_format.len() > MAX_PRETTIER_FILES {
+            if files_to_format.len() > max_prettier_files {
                 result.push_str(&format!(
                     "\n... +{} more files\n",
-                    files_to_format.len() - MAX_PRETTIER_FILES
+                    files_to_format.len() - max_prettier_files
                 ));
             }
 

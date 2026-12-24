@@ -622,8 +622,9 @@ fn compact_ls(
     }
 
     // Cap the displayed listing; the rest is recoverable via the tee hint.
-    let truncated = if all_lines.len() > CAP_INVENTORY {
-        all_lines.split_off(CAP_INVENTORY)
+    let cap = crate::core::truncate::cap(CAP_INVENTORY);
+    let truncated = if all_lines.len() > cap {
+        all_lines.split_off(cap)
     } else {
         Vec::new()
     };

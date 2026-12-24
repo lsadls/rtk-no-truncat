@@ -27,7 +27,30 @@ use std::sync::OnceLock;
 /// environment, so there only the named files are redirected; the profile
 /// variables are pinned for the tools a child runs, which read them instead.
 pub fn isolate_rtk(cmd: &mut Command) {
-    isolate_rtk_in(cmd, &child_home());
+    let home = child_home();
+    seed_display_caps(&home);
+    isolate_rtk_in(cmd, &home);
+}
+
+/// Give the child the display caps production no longer applies by default.
+///
+/// `[limits] truncate_lines` defaults to `false`, but the existing suite asserts
+/// the capped shapes; a test that wants the default-off path writes its own
+/// `config.toml` (overwriting this seed) with `truncate_lines = false`.
+fn seed_display_caps(home: &Path) {
+    let body = "[limits]\ntruncate_lines = true\n";
+    for dir in [
+        home.join(".config").join("rtk"),
+        home.join("Library/Application Support/rtk"),
+    ] {
+        let path = dir.join("config.toml");
+        if path.exists() {
+            continue;
+        }
+        if std::fs::create_dir_all(&dir).is_ok() {
+            let _ = std::fs::write(&path, body);
+        }
+    }
 }
 
 /// The environment [`isolate_rtk`] gives a child, leaving where the command

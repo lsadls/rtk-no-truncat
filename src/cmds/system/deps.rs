@@ -8,9 +8,13 @@ use regex::Regex;
 use std::fs;
 use std::path::Path;
 
-const MAX_DEPS: usize = CAP_WARNINGS;
+fn max_deps() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 // dev deps are secondary to prod — show fewer.
-const MAX_DEV_DEPS: usize = reduced(CAP_WARNINGS, 5);
+fn max_dev_deps() -> usize {
+    crate::core::truncate::cap(reduced(CAP_WARNINGS, 5))
+}
 
 /// Summarize project dependencies
 pub fn run(path: &Path, verbose: u8) -> Result<()> {
@@ -115,22 +119,22 @@ fn summarize_cargo_str(path: &Path) -> Result<String> {
 
     if !deps.is_empty() {
         out.push_str(&format!("  Dependencies ({}):\n", deps.len()));
-        for d in deps.iter().take(MAX_DEPS) {
+        for d in deps.iter().take(max_deps()) {
             out.push_str(&format!("    {}\n", d));
         }
-        if deps.len() > MAX_DEPS {
-            out.push_str(&format!("    ... +{} more\n", deps.len() - MAX_DEPS));
+        if deps.len() > max_deps() {
+            out.push_str(&format!("    ... +{} more\n", deps.len() - max_deps()));
         }
     }
     if !dev_deps.is_empty() {
         out.push_str(&format!("  Dev ({}):\n", dev_deps.len()));
-        for d in dev_deps.iter().take(MAX_DEV_DEPS) {
+        for d in dev_deps.iter().take(max_dev_deps()) {
             out.push_str(&format!("    {}\n", d));
         }
-        if dev_deps.len() > MAX_DEV_DEPS {
+        if dev_deps.len() > max_dev_deps() {
             out.push_str(&format!(
                 "    ... +{} more\n",
-                dev_deps.len() - MAX_DEV_DEPS
+                dev_deps.len() - max_dev_deps()
             ));
         }
     }
@@ -151,8 +155,8 @@ fn summarize_package_json_str(path: &Path) -> Result<String> {
     if let Some(deps) = json.get("dependencies").and_then(|v| v.as_object()) {
         out.push_str(&format!("  Dependencies ({}):\n", deps.len()));
         for (i, (name, version)) in deps.iter().enumerate() {
-            if i >= MAX_DEPS {
-                out.push_str(&format!("    ... +{} more\n", deps.len() - MAX_DEPS));
+            if i >= max_deps() {
+                out.push_str(&format!("    ... +{} more\n", deps.len() - max_deps()));
                 break;
             }
             out.push_str(&format!(
@@ -165,10 +169,10 @@ fn summarize_package_json_str(path: &Path) -> Result<String> {
     if let Some(dev_deps) = json.get("devDependencies").and_then(|v| v.as_object()) {
         out.push_str(&format!("  Dev Dependencies ({}):\n", dev_deps.len()));
         for (i, (name, _)) in dev_deps.iter().enumerate() {
-            if i >= MAX_DEV_DEPS {
+            if i >= max_dev_deps() {
                 out.push_str(&format!(
                     "    ... +{} more\n",
-                    dev_deps.len() - MAX_DEV_DEPS
+                    dev_deps.len() - max_dev_deps()
                 ));
                 break;
             }
@@ -198,11 +202,11 @@ fn summarize_requirements_str(path: &Path) -> Result<String> {
     }
 
     out.push_str(&format!("  Packages ({}):\n", deps.len()));
-    for d in deps.iter().take(MAX_DEPS) {
+    for d in deps.iter().take(max_deps()) {
         out.push_str(&format!("    {}\n", d));
     }
-    if deps.len() > MAX_DEPS {
-        out.push_str(&format!("    ... +{} more\n", deps.len() - MAX_DEPS));
+    if deps.len() > max_deps() {
+        out.push_str(&format!("    ... +{} more\n", deps.len() - max_deps()));
     }
     Ok(out)
 }
@@ -234,11 +238,11 @@ fn summarize_pyproject_str(path: &Path) -> Result<String> {
 
     if !deps.is_empty() {
         out.push_str(&format!("  Dependencies ({}):\n", deps.len()));
-        for d in deps.iter().take(MAX_DEPS) {
+        for d in deps.iter().take(max_deps()) {
             out.push_str(&format!("    {}\n", d));
         }
-        if deps.len() > MAX_DEPS {
-            out.push_str(&format!("    ... +{} more\n", deps.len() - MAX_DEPS));
+        if deps.len() > max_deps() {
+            out.push_str(&format!("    ... +{} more\n", deps.len() - max_deps()));
         }
     }
     Ok(out)
@@ -278,11 +282,11 @@ fn summarize_gomod_str(path: &Path) -> Result<String> {
     }
     if !deps.is_empty() {
         out.push_str(&format!("  Dependencies ({}):\n", deps.len()));
-        for d in deps.iter().take(MAX_DEPS) {
+        for d in deps.iter().take(max_deps()) {
             out.push_str(&format!("    {}\n", d));
         }
-        if deps.len() > MAX_DEPS {
-            out.push_str(&format!("    ... +{} more\n", deps.len() - MAX_DEPS));
+        if deps.len() > max_deps() {
+            out.push_str(&format!("    ... +{} more\n", deps.len() - max_deps()));
         }
     }
     Ok(out)

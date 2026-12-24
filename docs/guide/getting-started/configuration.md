@@ -59,6 +59,12 @@ exclude_commands = []       # commands to never auto-rewrite
 suppress_hook_warning = false # suppress the missing-hook warning only
 wrap_fish_scripts = false   # opt in to handing a fish script back as `rtk run --shell fish -c '…'`
 
+[limits]
+truncate_lines = false      # false (default): simplify output but never drop trailing lines;
+                            # true: restore the per-command display caps (ls 50, find 50,
+                            # git log 10, grep 200, error/warning caps, …)
+# Any [limits] key you leave out keeps its default.
+
 [awareness]
 level = "default"           # "default", "high", "full" — see Awareness level
 ```
@@ -82,6 +88,26 @@ level = "high"
 ```
 
 Re-run `rtk init -g` (or your agent's init command) to rewrite the file.
+
+## Line truncation
+
+RTK simplifies command output (grouping, deduplication, stripped noise, truncated
+line width) without dropping lines by default. Set `[limits] truncate_lines = true`
+to restore the historical display caps:
+
+| Command family | Default cap when `truncate_lines = true` |
+|----------------|------------------------------------------|
+| `ls`, `find`, `ast-grep` | 50 items (grep 200 total / 25 per file) |
+| `git log` | 10 commits (50 with `--oneline`), 3 body lines per commit |
+| `git diff` / `git show` | 500 diff lines, 8 KiB blob window |
+| `git branch`, `git stash show` | 10 remote-only branches, 20 files |
+| Build/test/lint output | errors 20, warnings 10, lists 20 (per-filter variants) |
+| Cloud/PR listings (`aws`, `docker`, `psql`, `gh`, `glab`, …) | 20–50 items |
+
+Explicit user limits (`-n`, `-m`, `--max`, `--max-lines`, `head -n`, `tail -n`) are
+always honored. Summarization commands (`rtk json`, `rtk smart`, `rtk summary`,
+`rtk log`) and byte safety caps (10 MiB capture, 1 MiB tee file) are unaffected:
+their elision is part of the summary contract, not a line-count cap.
 
 Agents without a hook (Codex CLI, Cline, Windsurf, Kilo Code, Kimi) always get `full`,
 since the agent must type `rtk` itself. `rtk init` prints a note when it does this.

@@ -264,6 +264,7 @@ impl TelemetryConfig {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LimitsConfig {
     /// Max total grep results to show (default: 200)
     pub grep_max_results: usize,
@@ -275,6 +276,10 @@ pub struct LimitsConfig {
     pub status_max_untracked: usize,
     /// Max chars for parser passthrough fallback (default: 2000)
     pub passthrough_max_chars: usize,
+    /// Drop trailing lines/items past a filter's display cap (default: false).
+    /// Off keeps the simplification (grouping, dedup, width cuts) but never
+    /// truncates the line count; set `true` to restore the display caps.
+    pub truncate_lines: bool,
 }
 
 impl Default for LimitsConfig {
@@ -285,8 +290,15 @@ impl Default for LimitsConfig {
             status_max_files: 15,
             status_max_untracked: 10,
             passthrough_max_chars: 2000,
+            truncate_lines: false,
         }
     }
+}
+
+/// Whether filters may drop trailing lines/items past a display cap.
+/// Reads the process-wide cache so filters do not re-read config on every cap.
+pub fn truncate_lines_enabled() -> bool {
+    cached_config().limits.truncate_lines
 }
 
 /// Get limits config. Falls back to defaults if config can't be loaded.
@@ -337,7 +349,20 @@ pub(crate) fn cached_config() -> std::sync::Arc<Config> {
     }
     #[cfg(test)]
     {
-        std::sync::Arc::new(Config::load().unwrap_or_default())
+        // The display caps are off by default in production, but the existing
+        // test suite asserts the capped shapes. A test that does not spell out
+        // `truncate_lines` runs with the caps on, so upstream tests written
+        // before the default flipped keep testing cap behaviour; tests for the
+        // default-off path write `truncate_lines = false` explicitly.
+        let mut config = Config::load().unwrap_or_default();
+        let explicit = get_config_path()
+            .ok()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .is_some_and(|text| text.contains("truncate_lines"));
+        if !explicit {
+            config.limits.truncate_lines = true;
+        }
+        std::sync::Arc::new(config)
     }
 }
 

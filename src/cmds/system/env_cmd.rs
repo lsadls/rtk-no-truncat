@@ -64,12 +64,12 @@ pub fn run(filter: Option<&str>, verbose: u8) -> Result<()> {
                 // Split PATH for readability
                 let paths: Vec<&str> = v.split(':').collect();
                 let _ = writeln!(body, "  PATH ({} entries):", paths.len());
-                const MAX_PATH_ENTRIES: usize = CAP_WARNINGS;
-                for p in paths.iter().take(MAX_PATH_ENTRIES) {
+                let max_path_entries = crate::core::truncate::cap(CAP_WARNINGS);
+                for p in paths.iter().take(max_path_entries) {
                     let _ = writeln!(body, "    {}", p);
                 }
-                if paths.len() > MAX_PATH_ENTRIES {
-                    let _ = writeln!(body, "    ... +{} more", paths.len() - MAX_PATH_ENTRIES);
+                if paths.len() > max_path_entries {
+                    let _ = writeln!(body, "    ... +{} more", paths.len() - max_path_entries);
                 }
             } else {
                 let _ = writeln!(body, "  {}={}", k, v);
@@ -99,13 +99,13 @@ pub fn run(filter: Option<&str>, verbose: u8) -> Result<()> {
     }
 
     if !other_vars.is_empty() {
-        const MAX_OTHER_VARS: usize = CAP_LIST;
+        let max_other_vars = crate::core::truncate::cap(CAP_LIST);
         let _ = writeln!(body, "\nOther:");
-        for (k, v) in other_vars.iter().take(MAX_OTHER_VARS) {
+        for (k, v) in other_vars.iter().take(max_other_vars) {
             let _ = writeln!(body, "  {}={}", k, v);
         }
-        if other_vars.len() > MAX_OTHER_VARS {
-            let _ = writeln!(body, "  ... +{} more", other_vars.len() - MAX_OTHER_VARS);
+        if other_vars.len() > max_other_vars {
+            let _ = writeln!(body, "  ... +{} more", other_vars.len() - max_other_vars);
         }
     }
 

@@ -14,8 +14,12 @@ use crate::core::utils::fallback_tail;
 use anyhow::Result;
 use serde::Deserialize;
 
-const MAX_FILES_SHOWN: usize = 15;
-const MAX_RULES_PER_FILE: usize = 5;
+fn max_files_shown() -> usize {
+    crate::core::truncate::cap(15)
+}
+fn max_rules_per_file() -> usize {
+    crate::core::truncate::cap(5)
+}
 
 #[derive(Deserialize)]
 struct PintOutput {
@@ -110,27 +114,27 @@ pub(crate) fn filter_pint_json(output: &str) -> String {
         .and_then(|p| p.into_os_string().into_string().ok())
         .map(|s| format!("{}/", s));
 
-    for file in files.iter().take(MAX_FILES_SHOWN) {
+    for file in files.iter().take(max_files_shown()) {
         let name = cwd_prefix
             .as_deref()
             .and_then(|c| file.name.strip_prefix(c))
             .unwrap_or(&file.name);
         result.push_str(&format!("\n{} ({})\n", name, file.applied_fixers.len()));
-        for rule in file.applied_fixers.iter().take(MAX_RULES_PER_FILE) {
+        for rule in file.applied_fixers.iter().take(max_rules_per_file()) {
             result.push_str(&format!("  - {}\n", rule));
         }
-        if file.applied_fixers.len() > MAX_RULES_PER_FILE {
+        if file.applied_fixers.len() > max_rules_per_file() {
             result.push_str(&format!(
                 "  ... +{} more rules\n",
-                file.applied_fixers.len() - MAX_RULES_PER_FILE
+                file.applied_fixers.len() - max_rules_per_file()
             ));
         }
     }
 
-    if files.len() > MAX_FILES_SHOWN {
+    if files.len() > max_files_shown() {
         result.push_str(&format!(
             "\n... +{} more files\n",
-            files.len() - MAX_FILES_SHOWN
+            files.len() - max_files_shown()
         ));
     }
 

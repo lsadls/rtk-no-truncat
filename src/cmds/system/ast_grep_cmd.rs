@@ -296,7 +296,11 @@ pub fn run(args: &[String]) -> Result<i32> {
     let filtered: &str = if is_json {
         &result.stdout
     } else {
-        let mut out = filter_ast_grep(&result.stdout, DEFAULT_MAX_PER_FILE, DEFAULT_MAX_TOTAL);
+        let mut out = filter_ast_grep(
+            &result.stdout,
+            crate::core::truncate::cap(DEFAULT_MAX_PER_FILE),
+            crate::core::truncate::cap(DEFAULT_MAX_TOTAL),
+        );
         // A count of what was cut is not a way to read it, so the whole output is stored and
         // pointed at, as every other capping filter does.
         if out.hidden_lines > 0 {

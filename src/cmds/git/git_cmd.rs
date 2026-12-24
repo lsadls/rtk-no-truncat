@@ -425,7 +425,10 @@ fn run_diff(
     }
 
     let printed = if !diff_result.stdout.is_empty() {
-        let compacted = compact_diff(&strip_ansi(&diff_result.stdout), max_lines.unwrap_or(500));
+        let compacted = compact_diff(
+            &strip_ansi(&diff_result.stdout),
+            max_lines.unwrap_or_else(|| crate::core::truncate::cap(500)),
+        );
         format!("{}\n\nChanges:\n{}", result.stdout.trim(), compacted)
     } else {
         result.stdout.trim().to_string()
@@ -763,7 +766,10 @@ fn run_show(
         if verbose > 0 {
             printed.push_str("\n\nChanges:");
         }
-        let compacted = compact_diff(&strip_ansi(diff_text), max_lines.unwrap_or(500));
+        let compacted = compact_diff(
+            &strip_ansi(diff_text),
+            max_lines.unwrap_or_else(|| crate::core::truncate::cap(500)),
+        );
         printed.push('\n');
         printed.push_str(&compacted);
     }
@@ -1035,6 +1041,9 @@ fn blob_truncation(raw: &str, budget: Budget) -> Option<(&str, usize, usize)> {
 /// lockfiles this filter most wants to trim, leaving the biggest blobs un-windowed;
 /// re-running `git show` reproduces the tail at any size, with no cap and no I/O.
 fn compact_blob_show(raw: &str, blob_arg: &str, global_args: &[String]) -> String {
+    if !crate::core::config::truncate_lines_enabled() {
+        return raw.to_string();
+    }
     let Some((head, remaining, offset)) = blob_truncation(raw, MAX_BLOB_BYTES) else {
         return raw.to_string();
     };
@@ -1373,7 +1382,7 @@ pub(crate) fn compact_diff(diff: &str, max_lines: usize) -> String {
     let mut skipped_del = 0usize;
     let mut leading_context: Vec<String> = Vec::new();
     let mut leading_context_total = 0usize;
-    let max_hunk_lines = 100;
+    let max_hunk_lines = crate::core::truncate::cap(100);
     // Context before a hunk's first change, up to three lines per hunk and
     // `max_lines / 10` across the diff. It does not count against `max_lines`,
     // so it cannot displace change lines, and the diff-wide cap is what bounds
@@ -1603,7 +1612,9 @@ fn raw_log_passthrough_args(args: &[String], capped: bool) -> Vec<OsString> {
 /// True when RTK's default limit applies: the user named no limit of their own and did not
 /// bound the walk with a revision range.
 fn raw_log_is_capped(tokens: &[Token<'_>]) -> bool {
-    !has_limit_flag(tokens) && !bounds_the_walk(tokens)
+    !has_limit_flag(tokens)
+        && !bounds_the_walk(tokens)
+        && crate::core::config::truncate_lines_enabled()
 }
 
 /// Whether the walk holds more commits than RTK's default limit shows -- the question the
@@ -2496,6 +2507,10 @@ fn run_log(
     } else {
         (DEFAULT_LOG_LIMIT, false)
     };
+    // `[limits] truncate_lines = false` keeps the whole walk: no `-N` is handed to
+    // git, nothing is overfetched, and no cap notice is owed.
+    let uncapped = !user_set_limit && !crate::core::config::truncate_lines_enabled();
+    let limit = if uncapped { usize::MAX } else { limit };
 
     // One commit more than will be shown, so the run answers for itself whether the cap cut
     // and no second walk of the history is needed to find out. Only where RTK chose the
@@ -2503,6 +2518,7 @@ fn run_log(
     // run apart.
     let reads_lines = prints_one_line_per_commit(&tokens);
     let overfetch = !has_limit_flag
+        && !uncapped
         && (!has_format_flag || reads_lines)
         && fetches_one_past_the_limit(global_args, user_env::var, &tokens);
 
@@ -2522,7 +2538,7 @@ fn run_log(
                 "--pretty=format:{start}%h %s (%ar) <%an>%n%b%n{LOG_ENTRY_MARKER}"
             ));
         }
-        if !has_limit_flag {
+        if !has_limit_flag && !uncapped {
             cmd.arg(format!("-{}", limit + usize::from(overfetched)));
         }
         // Don't add --no-merges if user explicitly requested merges or an exact count (-n N / --max-count)
@@ -2589,7 +2605,7 @@ fn run_log(
     // HEAD~20..HEAD` really does show ten of the twenty asked for and really does owe a word.
     let mut notice = None;
     let mut hint = None;
-    if !user_set_limit {
+    if !user_set_limit && !uncapped {
         let cut = filtered_log_cut(
             global_args,
             args,
@@ -3263,8 +3279,9 @@ pub(crate) fn filter_log_output(output: &str, limit: usize, user_set_limit: bool
                     && !l.starts_with("Co-authored-by:")
             })
             .collect();
-        let body_omitted = all_body_lines.len().saturating_sub(3);
-        let body_lines = &all_body_lines[..all_body_lines.len().min(3)];
+        let body_cap = crate::core::truncate::cap(3);
+        let body_omitted = all_body_lines.len().saturating_sub(body_cap);
+        let body_lines = &all_body_lines[..all_body_lines.len().min(body_cap)];
 
         if body_lines.is_empty() {
             result.push(header);
@@ -4303,15 +4320,15 @@ fn filter_branch_output(output: &str) -> String {
             .filter(|r| *r != &current && !local.contains(r))
             .collect();
         if !remote_only.is_empty() {
-            const MAX_REMOTE_BRANCHES: usize = CAP_WARNINGS;
+            let max_remote_branches = crate::core::truncate::cap(CAP_WARNINGS);
             result.push(format!("  remote-only ({}):", remote_only.len()));
-            for b in remote_only.iter().take(MAX_REMOTE_BRANCHES) {
+            for b in remote_only.iter().take(max_remote_branches) {
                 result.push(format!("    {}", b));
             }
-            if remote_only.len() > MAX_REMOTE_BRANCHES {
+            if remote_only.len() > max_remote_branches {
                 result.push(format!(
                     "    ... +{} more",
-                    remote_only.len() - MAX_REMOTE_BRANCHES
+                    remote_only.len() - max_remote_branches
                 ));
             }
         }
@@ -4606,15 +4623,16 @@ fn filter_stash_list(output: &str) -> String {
 }
 
 fn compact_stash_stat(raw: &str) -> String {
+    let cap_list = crate::core::truncate::cap(CAP_LIST);
     let (files, summary) = parse_stash_stat(raw);
     if files.is_empty() {
         return raw.trim_end().to_string();
     }
     let total = files.len();
-    let mut out = join_with_overflow(&files[..total.min(CAP_LIST)], total, CAP_LIST, "files");
-    if total > CAP_LIST
+    let mut out = join_with_overflow(&files[..total.min(cap_list)], total, cap_list, "files");
+    if total > cap_list
         && let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&files.join("\n"), "git-stash-show", CAP_LIST + 1)
+            crate::core::tee::force_tee_tail_hint(&files.join("\n"), "git-stash-show", cap_list + 1)
     {
         out.push(' ');
         out.push_str(&hint);

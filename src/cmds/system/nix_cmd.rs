@@ -20,7 +20,9 @@ use crate::core::utils::{ChildArgExt, resolved_command, strip_ansi};
 use anyhow::Result;
 use std::ffi::OsString;
 
-const MAX_SEARCH_RESULTS: usize = CAP_LIST;
+fn max_search_results() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
 /// stdout this close to the runner's capture cap may have lost its tail, so
 /// the result count is reported as a lower bound. A line longer than this (a
 /// flake description over 64 KiB) skipped at the cap can still go unnoticed.
@@ -207,7 +209,7 @@ fn render_search(
         return stdout.to_string();
     }
     let total = entries.len();
-    let shown = total.min(MAX_SEARCH_RESULTS);
+    let shown = total.min(max_search_results());
     // The count is a floor when the runner's capture cap dropped the tail, and
     // when nix failed: it stops at the first evaluation error, after printing
     // the results found so far.
@@ -224,7 +226,7 @@ fn render_search(
             "… {at_least}+{} more, refine the query",
             total - shown
         ));
-        if let Some(hint) = recovery(&entries.join("\n"), MAX_SEARCH_RESULTS + 1) {
+        if let Some(hint) = recovery(&entries.join("\n"), max_search_results() + 1) {
             out.push(hint);
         }
     }

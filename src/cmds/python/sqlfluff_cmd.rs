@@ -193,10 +193,16 @@ pub fn run(args: &[String], verbose: u8) -> Result<i32> {
 }
 
 /// Cap classes from the shared truncation policy (`src/core/README.md`).
-const MAX_REPORTED_RULES: usize = CAP_WARNINGS;
-const MAX_REPORTED_FILES: usize = CAP_WARNINGS;
+fn max_reported_rules() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_reported_files() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 /// No shared cap covers per-file rule breakdowns; named locally.
-const MAX_RULES_PER_FILE: usize = 3;
+fn max_rules_per_file() -> usize {
+    crate::core::truncate::cap(3)
+}
 
 /// Filter `sqlfluff lint --format json` output - group violations by rule and file.
 ///
@@ -297,7 +303,7 @@ fn render_lint_json(output: &str, exit_code: i32) -> String {
     // Top rules
     result.push_str("Top rules:\n");
     let mut described_rules = HashSet::new();
-    for (rule, summary) in rule_counts.iter().take(MAX_REPORTED_RULES) {
+    for (rule, summary) in rule_counts.iter().take(max_reported_rules()) {
         result.push_str(&format!(
             "  {} ({}x, first at {})",
             rule,
@@ -310,17 +316,17 @@ fn render_lint_json(output: &str, exit_code: i32) -> String {
         }
         result.push('\n');
     }
-    if rule_counts.len() > MAX_REPORTED_RULES {
+    if rule_counts.len() > max_reported_rules() {
         result.push_str(&format!(
             "  ... +{} more rules\n",
-            rule_counts.len() - MAX_REPORTED_RULES
+            rule_counts.len() - max_reported_rules()
         ));
     }
     result.push('\n');
 
     // Top files with per-file rule breakdown
     result.push_str("Top files:\n");
-    for file in files.iter().take(MAX_REPORTED_FILES) {
+    for file in files.iter().take(max_reported_files()) {
         result.push_str(&format!(
             "  {} ({} violations)\n",
             compact_path(&file.filepath),
@@ -343,7 +349,7 @@ fn render_lint_json(output: &str, exit_code: i32) -> String {
         // for deterministic output.
         file_rule_counts.sort_by_key(|r| (std::cmp::Reverse(r.1), r.0));
 
-        for (rule, count, line) in file_rule_counts.iter().take(MAX_RULES_PER_FILE) {
+        for (rule, count, line) in file_rule_counts.iter().take(max_rules_per_file()) {
             match (*count, *line) {
                 (1, Some(l)) => result.push_str(&format!("    {} (1, line {})\n", rule, l)),
                 (c, Some(l)) => {
@@ -352,18 +358,18 @@ fn render_lint_json(output: &str, exit_code: i32) -> String {
                 (c, None) => result.push_str(&format!("    {} ({})\n", rule, c)),
             }
         }
-        if file_rule_counts.len() > MAX_RULES_PER_FILE {
+        if file_rule_counts.len() > max_rules_per_file() {
             result.push_str(&format!(
                 "    ... +{} more rules\n",
-                file_rule_counts.len() - MAX_RULES_PER_FILE
+                file_rule_counts.len() - max_rules_per_file()
             ));
         }
     }
 
-    if files.len() > MAX_REPORTED_FILES {
+    if files.len() > max_reported_files() {
         result.push_str(&format!(
             "\n... +{} more files\n",
-            files.len() - MAX_REPORTED_FILES
+            files.len() - max_reported_files()
         ));
     }
 
@@ -372,13 +378,13 @@ fn render_lint_json(output: &str, exit_code: i32) -> String {
     // exactly the file the summary just told the reader to open. Lines are
     // built only up to the cap, so a large run does not materialize tens of
     // thousands of strings to print fifty.
-    const MAX_VIOLATIONS: usize = 50;
+    let max_violations = crate::core::truncate::cap(50);
     let mut detail = String::new();
     let mut rendered = 0usize;
     'detail: for file in &files {
         let path = compact_path(&file.filepath);
         for v in &file.violations {
-            if rendered == MAX_VIOLATIONS {
+            if rendered == max_violations {
                 break 'detail;
             }
             detail.push_str(&format!(
@@ -523,7 +529,7 @@ mod tests {
 
     #[test]
     fn descriptions_for_rules_outside_the_summary_cap_stay_in_details() {
-        let violations: Vec<_> = (0..=MAX_REPORTED_RULES)
+        let violations: Vec<_> = (0..=max_reported_rules())
             .map(|i| {
                 serde_json::json!({
                     "code": format!("RULE{i:02}"),

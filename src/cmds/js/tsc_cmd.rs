@@ -14,11 +14,15 @@ use std::sync::LazyLock;
 /// Cap on the non-empty lines kept when RTK cannot parse failure output. With
 /// tee disabled (`RTK_TEE=0`, `config.tee.enabled = false`) these lines are the
 /// only surviving copy of the failure.
-const MAX_UNPARSED_LINES: usize = CAP_WARNINGS;
+fn max_unparsed_lines() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
 /// tsc and npx print the cause first (`Unknown compiler option`, `This is not
 /// the tsc command`) and boilerplate after it, so spending the whole cap on a
 /// tail would drop the cause.
-const MAX_UNPARSED_HEAD_LINES: usize = reduced(MAX_UNPARSED_LINES, 5);
+fn max_unparsed_head_lines() -> usize {
+    crate::core::truncate::cap(reduced(max_unparsed_lines(), 5))
+}
 
 static TSC_ERROR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(.+?)\((\d+),(\d+)\):\s+(error|warning)\s+(TS\d+):\s+(.+)$").unwrap()
@@ -179,10 +183,12 @@ impl BlockHandler for TscHandler {
                 return Some(summary);
             }
 
-            let head_len = MAX_UNPARSED_HEAD_LINES.min(MAX_UNPARSED_LINES);
-            let tail_len = MAX_UNPARSED_LINES.saturating_sub(head_len);
-            let mut head: Vec<Cow<'_, str>> = Vec::with_capacity(head_len);
-            let mut tail: VecDeque<Cow<'_, str>> = VecDeque::with_capacity(tail_len);
+            let head_len = max_unparsed_head_lines().min(max_unparsed_lines());
+            let tail_len = max_unparsed_lines().saturating_sub(head_len);
+            // No capacity hint: the caps are `usize::MAX` when truncation is off,
+            // and a capacity taken from them would try to allocate the world.
+            let mut head: Vec<Cow<'_, str>> = Vec::new();
+            let mut tail: VecDeque<Cow<'_, str>> = VecDeque::new();
             let mut total = 0;
 
             for line in raw.lines() {
@@ -230,9 +236,10 @@ impl BlockHandler for TscHandler {
         if self.code_counts.len() > 1 {
             let mut counts: Vec<_> = self.code_counts.iter().collect();
             counts.sort_by(|a, b| b.1.cmp(a.1));
+            let max_codes = crate::core::truncate::cap(5);
             let codes_str: Vec<String> = counts
                 .iter()
-                .take(5)
+                .take(max_codes)
                 .map(|(code, count)| format!("{} ({}x)", code, count))
                 .collect();
             result.push_str(&format!("Top codes: {}\n", codes_str.join(", ")));
@@ -326,9 +333,10 @@ pub(crate) fn filter_tsc_output(output: &str) -> String {
     code_counts.sort_by(|a, b| b.1.cmp(a.1));
 
     if code_counts.len() > 1 {
+        let max_codes = crate::core::truncate::cap(5);
         let codes_str: Vec<String> = code_counts
             .iter()
-            .take(5)
+            .take(max_codes)
             .map(|(code, count)| format!("{} ({}x)", code, count))
             .collect();
         result.push_str(&format!("Top codes: {}\n\n", codes_str.join(", ")));

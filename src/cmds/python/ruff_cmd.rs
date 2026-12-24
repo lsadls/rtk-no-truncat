@@ -316,12 +316,12 @@ pub fn filter_ruff_check_json(output: &str) -> String {
         .collect();
     rule_counts.sort_by_key(|&(code, count, _)| (std::cmp::Reverse(count), code));
 
-    const MAX_RUFF_RULES: usize = CAP_WARNINGS;
-    const MAX_RUFF_FILES: usize = CAP_WARNINGS;
+    let max_ruff_rules = crate::core::truncate::cap(CAP_WARNINGS);
+    let max_ruff_files = crate::core::truncate::cap(CAP_WARNINGS);
     let mut described_rules = HashSet::new();
     if !rule_counts.is_empty() {
         result.push_str("Top rules:\n");
-        for (rule, count, message) in rule_counts.iter().take(MAX_RUFF_RULES) {
+        for (rule, count, message) in rule_counts.iter().take(max_ruff_rules) {
             result.push_str(&format!("  {} ({}x)", rule, count));
             if let Some(message) = message.filter(|s| !s.is_empty()) {
                 result.push_str(&format!(": {}", truncate(message, 100)));
@@ -334,7 +334,7 @@ pub fn filter_ruff_check_json(output: &str) -> String {
 
     // Show top files
     result.push_str("Top files:\n");
-    for (file, count) in file_counts.iter().take(MAX_RUFF_FILES) {
+    for (file, count) in file_counts.iter().take(max_ruff_files) {
         let short_path = compact_path(file);
         result.push_str(&format!("  {} ({} issues)\n", short_path, count));
 
@@ -347,19 +347,20 @@ pub fn filter_ruff_check_json(output: &str) -> String {
         let mut file_rule_counts: Vec<_> = file_rules.iter().collect();
         file_rule_counts.sort_by_key(|(rule, count)| (std::cmp::Reverse(**count), *rule));
 
-        for (rule, count) in file_rule_counts.iter().take(3) {
+        let max_file_rules = crate::core::truncate::cap(3);
+        for (rule, count) in file_rule_counts.iter().take(max_file_rules) {
             result.push_str(&format!("    {} ({})\n", rule, count));
         }
     }
 
-    if file_counts.len() > MAX_RUFF_FILES {
+    if file_counts.len() > max_ruff_files {
         result.push_str(&format!(
             "\n... +{} more files\n",
-            file_counts.len() - MAX_RUFF_FILES
+            file_counts.len() - max_ruff_files
         ));
     }
 
-    const MAX_VIOLATIONS: usize = 50;
+    let max_violations = crate::core::truncate::cap(50);
     let violation_lines: Vec<String> = diagnostics
         .iter()
         .map(|diag| {
@@ -378,7 +379,7 @@ pub fn filter_ruff_check_json(output: &str) -> String {
     for (diag, line) in diagnostics
         .iter()
         .zip(&violation_lines)
-        .take(MAX_VIOLATIONS)
+        .take(max_violations)
     {
         if described_rules.contains(diag.code.as_str()) {
             result.push_str(&format!(
@@ -392,14 +393,14 @@ pub fn filter_ruff_check_json(output: &str) -> String {
             result.push_str(line);
         }
     }
-    if violation_lines.len() > MAX_VIOLATIONS {
+    if violation_lines.len() > max_violations {
         result.push_str(&format!(
             "  … +{} more\n",
-            violation_lines.len() - MAX_VIOLATIONS
+            violation_lines.len() - max_violations
         ));
         let full: String = violation_lines.concat();
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&full, "ruff-check", MAX_VIOLATIONS + 1)
+            crate::core::tee::force_tee_tail_hint(&full, "ruff-check", max_violations + 1)
         {
             result.push_str(&format!("  {}\n", hint));
         }
@@ -476,19 +477,19 @@ pub fn filter_ruff_format(output: &str) -> String {
                 files_to_format.len()
             ));
 
-            const MAX_RUFF_FORMAT_FILES: usize = CAP_WARNINGS;
+            let max_ruff_format_files = crate::core::truncate::cap(CAP_WARNINGS);
             for (i, file) in files_to_format
                 .iter()
-                .take(MAX_RUFF_FORMAT_FILES)
+                .take(max_ruff_format_files)
                 .enumerate()
             {
                 result.push_str(&format!("{}. {}\n", i + 1, compact_path(file)));
             }
 
-            if files_to_format.len() > MAX_RUFF_FORMAT_FILES {
+            if files_to_format.len() > max_ruff_format_files {
                 result.push_str(&format!(
                     "\n... +{} more files\n",
-                    files_to_format.len() - MAX_RUFF_FORMAT_FILES
+                    files_to_format.len() - max_ruff_format_files
                 ));
             }
 

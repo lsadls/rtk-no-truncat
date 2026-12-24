@@ -15,7 +15,9 @@ use serde::Deserialize;
 use std::sync::LazyLock;
 
 // rspec failures carry full backtraces — show fewer than a generic warning list.
-const MAX_RSPEC_FAILURES: usize = reduced(CAP_WARNINGS, 5);
+fn max_rspec_failures() -> usize {
+    crate::core::truncate::cap(reduced(CAP_WARNINGS, 5))
+}
 
 // ── Noise-stripping regex patterns ──────────────────────────────────────────
 
@@ -230,7 +232,7 @@ fn build_rspec_summary(rspec: &RspecOutput) -> String {
 
     result.push_str("\nFailures:\n");
 
-    for (i, example) in failures.iter().take(MAX_RSPEC_FAILURES).enumerate() {
+    for (i, example) in failures.iter().take(max_rspec_failures()).enumerate() {
         result.push_str(&format!(
             "{}. ✗ {}\n   {}:{}\n",
             i + 1,
@@ -257,15 +259,15 @@ fn build_rspec_summary(rspec: &RspecOutput) -> String {
             }
         }
 
-        if i < failures.len().min(MAX_RSPEC_FAILURES) - 1 {
+        if i < failures.len().min(max_rspec_failures()) - 1 {
             result.push('\n');
         }
     }
 
-    if failures.len() > MAX_RSPEC_FAILURES {
+    if failures.len() > max_rspec_failures() {
         result.push_str(&format!(
             "\n... +{} more failures\n",
-            failures.len() - MAX_RSPEC_FAILURES
+            failures.len() - max_rspec_failures()
         ));
     }
 
@@ -355,16 +357,16 @@ fn filter_rspec_text(output: &str) -> String {
             return format!("RSpec: {}", summary_line);
         }
         let mut result = format!("RSpec: {}\n", summary_line);
-        for (i, failure) in failures.iter().take(MAX_RSPEC_FAILURES).enumerate() {
+        for (i, failure) in failures.iter().take(max_rspec_failures()).enumerate() {
             result.push_str(&format!("{}. ✗ {}\n", i + 1, failure));
-            if i < failures.len().min(MAX_RSPEC_FAILURES) - 1 {
+            if i < failures.len().min(max_rspec_failures()) - 1 {
                 result.push('\n');
             }
         }
-        if failures.len() > MAX_RSPEC_FAILURES {
+        if failures.len() > max_rspec_failures() {
             result.push_str(&format!(
                 "\n... +{} more failures\n",
-                failures.len() - MAX_RSPEC_FAILURES
+                failures.len() - max_rspec_failures()
             ));
         }
         return result.trim().to_string();

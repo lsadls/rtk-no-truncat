@@ -13,14 +13,23 @@ use crate::core::truncate::{self, CAP_LIST, CAP_WARNINGS};
 use crate::core::utils::{resolved_command, strip_ansi};
 
 const MAX_SLOWEST: usize = 3;
-const MAX_FAILURE_LINES: usize = CAP_WARNINGS;
-const MAX_FAILURE_HEAD_LINES: usize = 2;
-const MAX_FAILED_LIST_LINES: usize = CAP_LIST;
+fn max_failure_lines() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_failure_head_lines() -> usize {
+    crate::core::truncate::cap(2)
+}
+fn max_failed_list_lines() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
+/// Detection window, not a display cap: never widened by `truncate_lines`.
 const MAX_DETECT_PREAMBLE_LINES: usize = 4;
-// Failure entries carry a header plus up to `MAX_FAILURE_LINES` detail lines each,
+// Failure entries carry a header plus up to `max_failure_lines()` detail lines each,
 // so this list deviates below `CAP_LIST`; the single-line skipped and raw-trailer
 // lists keep the full cap.
-const MAX_FAILED_BLOCK_ENTRIES: usize = truncate::reduced(CAP_LIST, 5);
+fn max_failed_block_entries() -> usize {
+    crate::core::truncate::cap(truncate::reduced(CAP_LIST, 5))
+}
 
 static TEST_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -569,17 +578,17 @@ fn append_skipped_list(out: &mut String, tests: &[TestCase]) {
     }
 
     out.push_str("\nskipped:");
-    for name in skipped_names.iter().take(MAX_FAILED_LIST_LINES) {
+    for name in skipped_names.iter().take(max_failed_list_lines()) {
         out.push_str(&format!("\n  {name}"));
     }
-    if skipped_names.len() > MAX_FAILED_LIST_LINES {
-        let hidden = skipped_names.len() - MAX_FAILED_LIST_LINES;
+    if skipped_names.len() > max_failed_list_lines() {
+        let hidden = skipped_names.len() - max_failed_list_lines();
         out.push_str(&format!("\n  ... +{hidden} more skipped"));
         let all_names = skipped_names.join("\n");
         if let Some(hint) = crate::core::tee::force_tee_tail_hint(
             &all_names,
             "ctest-skipped",
-            MAX_FAILED_LIST_LINES + 1,
+            max_failed_list_lines() + 1,
         ) {
             out.push_str(&format!("\n  {hint}"));
         }
@@ -604,7 +613,7 @@ fn slowest_tests(tests: &[TestCase]) -> Vec<&TestCase> {
             .unwrap_or(Ordering::Equal)
             .then_with(|| a.name.cmp(&b.name))
     });
-    slowest.truncate(MAX_SLOWEST);
+    slowest.truncate(crate::core::truncate::cap(MAX_SLOWEST));
     slowest
 }
 
@@ -633,7 +642,7 @@ struct FailedSection {
 
 /// Every block is collected untruncated before the list cap so a single tee
 /// can hold the whole section; rendering then caps entries at
-/// `MAX_FAILED_BLOCK_ENTRIES` and each block at head+tail.
+/// `max_failed_block_entries()` and each block at head+tail.
 fn build_failed_section(
     lines: &[String],
     failed_tests: &[&TestCase],
@@ -643,8 +652,8 @@ fn build_failed_section(
         .iter()
         .map(|test| collect_failure_block(lines, test, framing_lines))
         .collect();
-    let any_block_truncated = blocks.iter().any(|block| block.len() > MAX_FAILURE_LINES);
-    let list_capped = failed_tests.len() > MAX_FAILED_BLOCK_ENTRIES;
+    let any_block_truncated = blocks.iter().any(|block| block.len() > max_failure_lines());
+    let list_capped = failed_tests.len() > max_failed_block_entries();
 
     let mut full = String::from("failed:");
     for (test, block) in failed_tests.iter().zip(&blocks) {
@@ -656,13 +665,13 @@ fn build_failed_section(
     for (test, block) in failed_tests
         .iter()
         .zip(&blocks)
-        .take(MAX_FAILED_BLOCK_ENTRIES)
+        .take(max_failed_block_entries())
     {
         rendered.push('\n');
         rendered.push_str(&format_failed_entry(test, &render_failure_block(block)));
     }
     if list_capped {
-        let hidden = failed_tests.len() - MAX_FAILED_BLOCK_ENTRIES;
+        let hidden = failed_tests.len() - max_failed_block_entries();
         rendered.push_str(&format!("\n  ... +{hidden} more failed"));
     }
 
@@ -693,15 +702,15 @@ fn format_failed_entry(test: &TestCase, details: &[String]) -> String {
 }
 
 fn render_failure_block(block: &[String]) -> Vec<String> {
-    if block.len() <= MAX_FAILURE_LINES {
+    if block.len() <= max_failure_lines() {
         return block.to_vec();
     }
 
-    let hidden = block.len() - MAX_FAILURE_LINES;
+    let hidden = block.len() - max_failure_lines();
     // Preserve setup context at the head and assertion evidence at the tail.
-    let tail_lines = truncate::reduced(MAX_FAILURE_LINES, MAX_FAILURE_HEAD_LINES);
-    let mut rendered = Vec::with_capacity(MAX_FAILURE_LINES + 1);
-    rendered.extend(block.iter().take(MAX_FAILURE_HEAD_LINES).cloned());
+    let tail_lines = truncate::reduced(max_failure_lines(), max_failure_head_lines());
+    let mut rendered = Vec::new();
+    rendered.extend(block.iter().take(max_failure_head_lines()).cloned());
     rendered.push(format!("... +{hidden} more lines"));
     rendered.extend(block[block.len() - tail_lines..].iter().cloned());
     rendered
@@ -779,18 +788,18 @@ fn format_unparsed_failed_section(entries: &[String]) -> String {
     let formatted_entries: Vec<String> =
         entries.iter().map(|entry| format!("    {entry}")).collect();
     let mut section = String::from("failed (unparsed, raw):");
-    for entry in formatted_entries.iter().take(MAX_FAILED_LIST_LINES) {
+    for entry in formatted_entries.iter().take(max_failed_list_lines()) {
         section.push('\n');
         section.push_str(entry);
     }
-    if formatted_entries.len() > MAX_FAILED_LIST_LINES {
-        let hidden = formatted_entries.len() - MAX_FAILED_LIST_LINES;
+    if formatted_entries.len() > max_failed_list_lines() {
+        let hidden = formatted_entries.len() - max_failed_list_lines();
         section.push_str(&format!("\n    ... +{hidden} more failed"));
         let all_entries_joined = formatted_entries.join("\n");
         if let Some(hint) = crate::core::tee::force_tee_tail_hint(
             &all_entries_joined,
             "ctest-failed-raw",
-            MAX_FAILED_LIST_LINES + 1,
+            max_failed_list_lines() + 1,
         ) {
             section.push_str(&format!("\n    {hint}"));
         }
@@ -1700,7 +1709,7 @@ some unrelated tail
                 .lines()
                 .filter(|line| line.starts_with("  #"))
                 .count(),
-            MAX_FAILED_BLOCK_ENTRIES
+            max_failed_block_entries()
         );
         assert!(filtered.contains("  ... +10 more failed"));
         assert_eq!(
@@ -1751,7 +1760,7 @@ some unrelated tail
                         .is_some_and(|first| first.is_ascii_digit())
                 })
                 .count(),
-            MAX_FAILED_LIST_LINES
+            max_failed_list_lines()
         );
         assert!(filtered.contains("    ... +5 more failed"));
         assert_eq!(
@@ -1785,7 +1794,7 @@ some unrelated tail
                 .lines()
                 .filter(|line| line.starts_with("  skipped_"))
                 .count(),
-            MAX_FAILED_LIST_LINES
+            max_failed_list_lines()
         );
         assert!(filtered.contains("  ... +5 more skipped"));
         assert!(filtered.contains("  [see remaining:") || filtered.contains("  [+"));

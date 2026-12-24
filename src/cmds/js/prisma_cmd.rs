@@ -364,7 +364,8 @@ fn filter_migrate_deploy(output: &str) -> String {
         result.push_str(&format!("{} migration(s) deployed\n", deployed));
     } else {
         result.push_str("[FAIL] Deployment failed:\n");
-        for err in errors.iter().take(5) {
+        let max_errors = crate::core::truncate::cap(5);
+        for err in errors.iter().take(max_errors) {
             result.push_str(&format!("  {}\n", err));
         }
     }

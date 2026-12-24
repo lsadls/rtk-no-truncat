@@ -15,8 +15,12 @@ use anyhow::Result;
 use regex::Regex;
 use std::sync::LazyLock;
 
-const MAX_FAILURES_SHOWN: usize = 20;
-const MAX_DIFF_LINES_PER_FAILURE: usize = 6;
+fn max_failures_shown() -> usize {
+    crate::core::truncate::cap(20)
+}
+fn max_diff_lines_per_failure() -> usize {
+    crate::core::truncate::cap(6)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Status {
@@ -85,7 +89,7 @@ struct EnvInfo {
 struct Failure {
     path: String,
     description: String,
-    // Capped at MAX_DIFF_LINES_PER_FAILURE; `diff_total` keeps the full count
+    // Capped at max_diff_lines_per_failure(); `diff_total` keeps the full count
     // so the "+N more diff lines" overflow note stays accurate.
     diff: Vec<String>,
     diff_total: usize,
@@ -103,7 +107,7 @@ pub fn run(args: &[String], verbose: u8) -> Result<i32> {
     let mut cmd = resolved_command("php");
     cmd.arg("run-tests.php");
     // The diff is what makes a failure actionable, and the filter caps it at
-    // MAX_DIFF_LINES_PER_FAILURE regardless, so request it unless the caller
+    // max_diff_lines_per_failure() regardless, so request it unless the caller
     // already did.
     let shows_diff = args_already_show_diff(args);
     if !shows_diff {
@@ -203,10 +207,10 @@ fn parse(stripped: &str) -> Parsed {
             continue;
         }
         if in_diff {
-            // Only the first MAX_DIFF_LINES_PER_FAILURE lines are ever shown, so
+            // Only the first max_diff_lines_per_failure() lines are ever shown, so
             // stop buffering past that — but keep counting for the overflow note.
             diff_total += 1;
-            if diff_buf.len() < MAX_DIFF_LINES_PER_FAILURE {
+            if diff_buf.len() < max_diff_lines_per_failure() {
                 diff_buf.push(line.to_string());
             }
             continue;
@@ -362,7 +366,7 @@ fn build_summary(p: &Parsed) -> String {
         return out.trim_end().to_string();
     }
 
-    for (i, f) in p.failures.iter().take(MAX_FAILURES_SHOWN).enumerate() {
+    for (i, f) in p.failures.iter().take(max_failures_shown()).enumerate() {
         if i > 0 {
             out.push('\n');
         }
@@ -386,10 +390,10 @@ fn build_summary(p: &Parsed) -> String {
         }
     }
 
-    if p.failures.len() > MAX_FAILURES_SHOWN {
+    if p.failures.len() > max_failures_shown() {
         out.push_str(&format!(
             "\n... +{} more failures\n",
-            p.failures.len() - MAX_FAILURES_SHOWN
+            p.failures.len() - max_failures_shown()
         ));
     }
 

@@ -399,16 +399,17 @@ pub(crate) fn filter_golangci_json(output: &str, version: u32) -> String {
 
     if !linter_counts.is_empty() {
         result.push_str("Top linters:\n");
-        for (linter, count) in linter_counts.iter().take(10) {
+        let max_linters = crate::core::truncate::cap(10);
+        for (linter, count) in linter_counts.iter().take(max_linters) {
             result.push_str(&format!("  {} ({}x)\n", linter, count));
         }
         result.push('\n');
     }
 
     // Show top files
-    const MAX_GOLANGCI_FILES: usize = CAP_WARNINGS;
+    let max_golangci_files = crate::core::truncate::cap(CAP_WARNINGS);
     result.push_str("Top files:\n");
-    for (file, count) in file_counts.iter().take(MAX_GOLANGCI_FILES) {
+    for (file, count) in file_counts.iter().take(max_golangci_files) {
         let short_path = compact_path(file);
         result.push_str(&format!("  {} ({} issues)\n", short_path, count));
 
@@ -424,7 +425,8 @@ pub(crate) fn filter_golangci_json(output: &str, version: u32) -> String {
         let mut file_linter_counts: Vec<_> = file_linters.iter().collect();
         file_linter_counts.sort_by_key(|b| std::cmp::Reverse(b.1.len()));
 
-        for (linter, linter_issues) in file_linter_counts.iter().take(3) {
+        let max_file_linters = crate::core::truncate::cap(3);
+        for (linter, linter_issues) in file_linter_counts.iter().take(max_file_linters) {
             result.push_str(&format!("    {} ({})\n", linter, linter_issues.len()));
 
             // v2 only: show first source line for this linter-file group
@@ -442,10 +444,10 @@ pub(crate) fn filter_golangci_json(output: &str, version: u32) -> String {
         }
     }
 
-    if file_counts.len() > MAX_GOLANGCI_FILES {
+    if file_counts.len() > max_golangci_files {
         result.push_str(&format!(
             "\n... +{} more files\n",
-            file_counts.len() - MAX_GOLANGCI_FILES
+            file_counts.len() - max_golangci_files
         ));
     }
 

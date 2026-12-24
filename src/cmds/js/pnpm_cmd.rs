@@ -15,7 +15,9 @@ use crate::parser::{
     emit_degradation_warning, emit_passthrough_warning, truncate_passthrough,
 };
 
-const MAX_LISTING: usize = CAP_LIST;
+fn max_listing() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
 
 /// pnpm list JSON output structure
 #[derive(Debug, Deserialize)]
@@ -313,22 +315,22 @@ fn format_dependency_listing(state: &DependencyState, cap: bool) -> String {
     if !prod.is_empty() {
         lines.push("[prod]".to_string());
         let shown = if cap {
-            prod.len().min(MAX_LISTING)
+            prod.len().min(max_listing())
         } else {
             prod.len()
         };
         for dep in prod.iter().take(shown) {
             lines.push(format!("  {} {}", dep.name, dep.current_version));
         }
-        if cap && prod.len() > MAX_LISTING {
-            lines.push(format!("  … +{} more", prod.len() - MAX_LISTING));
+        if cap && prod.len() > max_listing() {
+            lines.push(format!("  … +{} more", prod.len() - max_listing()));
             let all_prod = prod
                 .iter()
                 .map(|dep| format!("  {} {}", dep.name, dep.current_version))
                 .collect::<Vec<_>>()
                 .join("\n");
             if let Some(hint) =
-                crate::core::tee::force_tee_tail_hint(&all_prod, "pnpm-prod", MAX_LISTING + 1)
+                crate::core::tee::force_tee_tail_hint(&all_prod, "pnpm-prod", max_listing() + 1)
             {
                 lines.push(format!("  {}", hint));
             }
@@ -338,22 +340,22 @@ fn format_dependency_listing(state: &DependencyState, cap: bool) -> String {
     if !dev.is_empty() {
         lines.push("[dev]".to_string());
         let shown = if cap {
-            dev.len().min(MAX_LISTING)
+            dev.len().min(max_listing())
         } else {
             dev.len()
         };
         for dep in dev.iter().take(shown) {
             lines.push(format!("  {} {}", dep.name, dep.current_version));
         }
-        if cap && dev.len() > MAX_LISTING {
-            lines.push(format!("  … +{} more", dev.len() - MAX_LISTING));
+        if cap && dev.len() > max_listing() {
+            lines.push(format!("  … +{} more", dev.len() - max_listing()));
             let all_dev = dev
                 .iter()
                 .map(|dep| format!("  {} {}", dep.name, dep.current_version))
                 .collect::<Vec<_>>()
                 .join("\n");
             if let Some(hint) =
-                crate::core::tee::force_tee_tail_hint(&all_dev, "pnpm-dev", MAX_LISTING + 1)
+                crate::core::tee::force_tee_tail_hint(&all_dev, "pnpm-dev", max_listing() + 1)
             {
                 lines.push(format!("  {}", hint));
             }
@@ -790,7 +792,7 @@ mod tests {
         let out = format_dependency_listing(&state, true);
         let prod_count = 60usize;
         assert!(
-            out.contains(&format!("… +{} more", prod_count - MAX_LISTING)),
+            out.contains(&format!("… +{} more", prod_count - max_listing())),
             "truncation count missing: got\n{out}"
         );
     }

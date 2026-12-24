@@ -161,8 +161,8 @@ fn filter_rubocop_json(output: &str) -> String {
         a_worst.cmp(&b_worst).then(a.path.cmp(&b.path))
     });
 
-    let max_files = 10;
-    let max_offenses_per_file = 5;
+    let max_files = crate::core::truncate::cap(10);
+    let max_offenses_per_file = crate::core::truncate::cap(5);
 
     for file in files_with_offenses.iter().take(max_files) {
         let short = compact_ruby_path(&file.path);
@@ -230,14 +230,15 @@ fn filter_rubocop_text(output: &str) -> String {
             || t.starts_with("rubocop: command not found")
             || t.starts_with("rubocop: No such file")
         {
-            let error_lines: Vec<&str> = output.trim().lines().take(20).collect();
+            let max_lines = crate::core::truncate::cap(20);
+            let error_lines: Vec<&str> = output.trim().lines().take(max_lines).collect();
             let truncated = error_lines.join("\n");
             let total_lines = output.trim().lines().count();
-            if total_lines > 20 {
+            if total_lines > max_lines {
                 return format!(
                     "RuboCop error:\n{}\n... ({} more lines)",
                     truncated,
-                    total_lines - 20
+                    total_lines - max_lines
                 );
             }
             return format!("RuboCop error:\n{}", truncated);

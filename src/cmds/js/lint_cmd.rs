@@ -202,9 +202,15 @@ pub fn run(runner: Option<&str>, args: &[String], verbose: u8) -> Result<i32> {
     if !result.success() && result.exit_code > 128 {
         eprintln!("[warn] Linter process terminated abnormally (possibly out of memory)");
         if !result.stderr.is_empty() {
+            let max_stderr_lines = crate::core::truncate::cap(5);
             eprintln!(
                 "stderr: {}",
-                result.stderr.lines().take(5).collect::<Vec<_>>().join("\n")
+                result
+                    .stderr
+                    .lines()
+                    .take(max_stderr_lines)
+                    .collect::<Vec<_>>()
+                    .join("\n")
             );
         }
         return Ok(result.exit_code);
@@ -304,16 +310,17 @@ fn filter_eslint_json(output: &str) -> String {
 
     if !rule_counts.is_empty() {
         result.push_str("Top rules:\n");
-        for (rule, count) in rule_counts.iter().take(10) {
+        let max_rules = crate::core::truncate::cap(10);
+        for (rule, count) in rule_counts.iter().take(max_rules) {
             result.push_str(&format!("  {} ({}x)\n", rule, count));
         }
         result.push('\n');
     }
 
     // Show top files with most issues, plus the top rules in each
-    const MAX_FILES: usize = CAP_WARNINGS;
+    let max_files = crate::core::truncate::cap(CAP_WARNINGS);
     result.push_str("Top files:\n");
-    for (file_result, count) in by_file.iter().take(MAX_FILES) {
+    for (file_result, count) in by_file.iter().take(max_files) {
         let short_path = compact_path(&file_result.file_path);
         result.push_str(&format!("  {} ({} issues)\n", short_path, count));
 
@@ -325,20 +332,21 @@ fn filter_eslint_json(output: &str) -> String {
         }
         let mut file_rule_counts: Vec<_> = file_rules.iter().collect();
         file_rule_counts.sort_by(|a, b| b.1.cmp(a.1));
-        for (rule, count) in file_rule_counts.iter().take(3) {
+        let max_file_rules = crate::core::truncate::cap(3);
+        for (rule, count) in file_rule_counts.iter().take(max_file_rules) {
             result.push_str(&format!("    {} ({})\n", rule, count));
         }
     }
 
-    if by_file.len() > MAX_FILES {
-        result.push_str(&format!("\n… +{} more files\n", by_file.len() - MAX_FILES));
+    if by_file.len() > max_files {
+        result.push_str(&format!("\n… +{} more files\n", by_file.len() - max_files));
         let all_file_lines = by_file
             .iter()
             .map(|(r, count)| format!("{} ({} issues)", compact_path(&r.file_path), count))
             .collect::<Vec<_>>()
             .join("\n");
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&all_file_lines, "eslint-files", MAX_FILES + 1)
+            crate::core::tee::force_tee_tail_hint(&all_file_lines, "eslint-files", max_files + 1)
         {
             result.push_str(&format!("  {}\n", hint));
         }
@@ -428,16 +436,17 @@ fn filter_pylint_json(output: &str) -> String {
 
     if !symbol_counts.is_empty() {
         result.push_str("Top rules:\n");
-        for (symbol, count) in symbol_counts.iter().take(10) {
+        let max_symbols = crate::core::truncate::cap(10);
+        for (symbol, count) in symbol_counts.iter().take(max_symbols) {
             result.push_str(&format!("  {} ({}x)\n", symbol, count));
         }
         result.push('\n');
     }
 
     // Show top files
-    const MAX_FILES: usize = CAP_WARNINGS;
+    let max_files = crate::core::truncate::cap(CAP_WARNINGS);
     result.push_str("Top files:\n");
-    for (file, count) in file_counts.iter().take(MAX_FILES) {
+    for (file, count) in file_counts.iter().take(max_files) {
         let short_path = compact_path(file);
         result.push_str(&format!("  {} ({} issues)\n", short_path, count));
 
@@ -451,15 +460,16 @@ fn filter_pylint_json(output: &str) -> String {
         let mut file_symbol_counts: Vec<_> = file_symbols.iter().collect();
         file_symbol_counts.sort_by(|a, b| b.1.cmp(a.1));
 
-        for (symbol, count) in file_symbol_counts.iter().take(3) {
+        let max_file_symbols = crate::core::truncate::cap(3);
+        for (symbol, count) in file_symbol_counts.iter().take(max_file_symbols) {
             result.push_str(&format!("    {} ({})\n", symbol, count));
         }
     }
 
-    if file_counts.len() > MAX_FILES {
+    if file_counts.len() > max_files {
         result.push_str(&format!(
             "\n… +{} more files\n",
-            file_counts.len() - MAX_FILES
+            file_counts.len() - max_files
         ));
         let all_file_lines = file_counts
             .iter()
@@ -467,7 +477,7 @@ fn filter_pylint_json(output: &str) -> String {
             .collect::<Vec<_>>()
             .join("\n");
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&all_file_lines, "pylint-files", MAX_FILES + 1)
+            crate::core::tee::force_tee_tail_hint(&all_file_lines, "pylint-files", max_files + 1)
         {
             result.push_str(&format!("  {}\n", hint));
         }
@@ -501,16 +511,16 @@ fn filter_generic_lint(output: &str) -> String {
     let mut result = String::new();
     result.push_str(&format!("Lint: {} errors, {} warnings\n", errors, warnings));
 
-    const MAX_ISSUES: usize = CAP_ERRORS;
-    for issue in issues.iter().take(MAX_ISSUES) {
+    let max_issues = crate::core::truncate::cap(CAP_ERRORS);
+    for issue in issues.iter().take(max_issues) {
         result.push_str(&format!("{}\n", truncate(issue, 100)));
     }
 
-    if issues.len() > MAX_ISSUES {
-        result.push_str(&format!("\n… +{} more issues\n", issues.len() - MAX_ISSUES));
+    if issues.len() > max_issues {
+        result.push_str(&format!("\n… +{} more issues\n", issues.len() - max_issues));
         let all_issues = issues.join("\n");
         if let Some(hint) =
-            crate::core::tee::force_tee_tail_hint(&all_issues, "lint-issues", MAX_ISSUES + 1)
+            crate::core::tee::force_tee_tail_hint(&all_issues, "lint-issues", max_issues + 1)
         {
             result.push_str(&format!("  {}\n", hint));
         }

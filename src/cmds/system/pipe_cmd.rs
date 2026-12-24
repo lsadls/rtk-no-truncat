@@ -5,9 +5,15 @@ use crate::core::guard::never_worse;
 use crate::core::stream::RAW_CAP;
 use crate::core::truncate::{CAP_LIST, CAP_WARNINGS};
 
-const MAX_PIPE_MATCHES: usize = CAP_WARNINGS;
-const MAX_PIPE_FILES: usize = CAP_WARNINGS;
-const MAX_PIPE_DIRS: usize = CAP_LIST;
+fn max_pipe_matches() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_pipe_files() -> usize {
+    crate::core::truncate::cap(CAP_WARNINGS)
+}
+fn max_pipe_dirs() -> usize {
+    crate::core::truncate::cap(CAP_LIST)
+}
 
 pub fn resolve_filter(name: &str) -> Option<fn(&str) -> String> {
     match name {
@@ -145,17 +151,18 @@ fn grep_wrapper(input: &str) -> String {
 
     for (idx, (file, matches)) in files.into_iter().enumerate() {
         out.push_str(&format!("[file] {} ({}):\n", file, matches.len()));
-        for (line_num, content) in matches.iter().take(MAX_PIPE_MATCHES) {
+        for (line_num, content) in matches.iter().take(max_pipe_matches()) {
             out.push_str(&format!("  {:>4}: {}\n", line_num, content.trim()));
         }
-        if matches.len() > MAX_PIPE_MATCHES {
-            let remaining = matches.len() - MAX_PIPE_MATCHES;
+        if matches.len() > max_pipe_matches() {
+            let remaining = matches.len() - max_pipe_matches();
             let mut full_block = String::new();
             for (line_num, content) in matches {
                 full_block.push_str(&format!("{}:{}:{}\n", file, line_num, content));
             }
             let slug = pipe_grep_slug(idx, file);
-            match crate::core::tee::force_tee_tail_hint(&full_block, &slug, MAX_PIPE_MATCHES + 1) {
+            match crate::core::tee::force_tee_tail_hint(&full_block, &slug, max_pipe_matches() + 1)
+            {
                 Some(hint) => out.push_str(&format!("  +{} {}\n", remaining, hint)),
                 None => out.push_str(&format!("  +{}\n", remaining)),
             }
@@ -193,18 +200,18 @@ fn find_wrapper(input: &str) -> String {
     let mut dirs: Vec<_> = by_dir.iter().collect();
     dirs.sort_by_key(|(d, _)| *d);
 
-    for (dir, files) in dirs.iter().take(MAX_PIPE_DIRS) {
+    for (dir, files) in dirs.iter().take(max_pipe_dirs()) {
         out.push_str(&format!("{}/  ({})\n", dir, files.len()));
-        for f in files.iter().take(MAX_PIPE_FILES) {
+        for f in files.iter().take(max_pipe_files()) {
             out.push_str(&format!("  {}\n", f));
         }
-        if files.len() > MAX_PIPE_FILES {
-            out.push_str(&format!("  +{}\n", files.len() - MAX_PIPE_FILES));
+        if files.len() > max_pipe_files() {
+            out.push_str(&format!("  +{}\n", files.len() - max_pipe_files()));
         }
     }
 
-    if dirs.len() > MAX_PIPE_DIRS {
-        out.push_str(&format!("\n+{} more dirs\n", dirs.len() - MAX_PIPE_DIRS));
+    if dirs.len() > max_pipe_dirs() {
+        out.push_str(&format!("\n+{} more dirs\n", dirs.len() - max_pipe_dirs()));
     }
 
     out

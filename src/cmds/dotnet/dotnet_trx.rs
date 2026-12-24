@@ -345,7 +345,8 @@ fn parse_trx_content(content: &str) -> Option<TestSummary> {
                     let stack = terminal_text(&stack_buf);
                     let stack = stack.trim();
                     if !stack.is_empty() {
-                        let stack_lines: Vec<&str> = stack.lines().take(3).collect();
+                        let max_stack = crate::core::truncate::cap(3);
+                        let stack_lines: Vec<&str> = stack.lines().take(max_stack).collect();
                         if !stack_lines.is_empty() {
                             details.push(stack_lines.join("\n"));
                         }

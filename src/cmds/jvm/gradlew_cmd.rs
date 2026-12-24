@@ -387,7 +387,7 @@ fn filter_lint(output: &str) -> String {
     // separated from the next violation by a blank line. We keep up to 3
     // non-empty context lines so the LLM sees what code is wrong without
     // having to open the file.
-    const MAX_CONTEXT_LINES: usize = 3;
+    let max_context_lines = crate::core::truncate::cap(3);
 
     let mut result_lines: Vec<&str> = Vec::new();
     let mut context_remaining: usize = 0;
@@ -412,7 +412,7 @@ fn filter_lint(output: &str) -> String {
             // Only Android lint violations have multi-line context;
             // ktlint/detekt/summary lines are single-line.
             context_remaining = if is_android_lint {
-                MAX_CONTEXT_LINES
+                max_context_lines
             } else {
                 0
             };
@@ -519,14 +519,14 @@ fn filter_dependencies(output: &str) -> String {
         configs.len()
     );
 
-    const MAX_GRADLE_DEPS: usize = CAP_LIST;
+    let max_gradle_deps = crate::core::truncate::cap(CAP_LIST);
     for (config, deps) in &configs {
         result.push_str(&format!("\n{} ({}):\n", config, deps.len()));
-        for dep in deps.iter().take(MAX_GRADLE_DEPS) {
+        for dep in deps.iter().take(max_gradle_deps) {
             result.push_str(&format!("  {}\n", dep));
         }
-        if deps.len() > MAX_GRADLE_DEPS {
-            result.push_str(&format!("  ... +{} more\n", deps.len() - MAX_GRADLE_DEPS));
+        if deps.len() > max_gradle_deps {
+            result.push_str(&format!("  ... +{} more\n", deps.len() - max_gradle_deps));
         }
     }
 
