@@ -2,8 +2,6 @@ name: Build
 
 on:
   workflow_dispatch:
-  push:
-    branches: [develop]
 
 permissions:
   contents: write
@@ -12,18 +10,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  test:
-    name: cargo test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace
-
   build:
     name: release binary
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,4 +38,4 @@ jobs:
             --title "rtk $tag" \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --notes "Automated build of ${GITHUB_SHA} (cargo test --workspace passed)."
+            --notes "Automated build of ${GITHUB_SHA}."

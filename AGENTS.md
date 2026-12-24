@@ -6,13 +6,14 @@ Do not run `cargo build` / `cargo test` locally; builds and tests run on GitHub.
 
 | Task | Command |
 |------|---------|
-| Test + build + push | `git push` → `Build` workflow (`cargo test --workspace`, then release binary) |
-| Run on demand | `gh workflow run build.yml --repo lsadls/rtk-no-truncat` |
-| Fetch binary | `gh run download -R lsadls/rtk-no-truncat -n rtk-linux-x86_64 -D <dir>` |
-| Install | `cp <dir>/rtk ~/Documents/bin/rtk` |
+| Test | open a PR against `develop` (`CI` workflow runs on `pull_request`) |
+| Release | `gh workflow run build.yml -R lsadls/rtk-no-truncat` (manual, after tests pass) |
+| Fetch binary | `gh release download <tag> -R lsadls/rtk-no-truncat -p rtk-linux-x86_64` |
+| Install | `cp rtk-linux-x86_64 ~/Documents/bin/rtk && chmod +x ~/Documents/bin/rtk` |
 
 - Source of truth: `https://github.com/lsadls/rtk-no-truncat`; `origin` must point there.
 - Never commit build output; `target/` stays out of git.
+- `build.yml` runs only on `workflow_dispatch`: no tests, no push trigger; it builds `rtk` and creates a pre-release `v<Cargo.toml version>-nt.<run_number>` with the binary attached.
 
 ## Docs Index
 
