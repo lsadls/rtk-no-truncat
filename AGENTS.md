@@ -6,11 +6,10 @@ Do not run `cargo build` / `cargo test` locally; builds and tests run on GitHub.
 
 | Task | Command |
 |------|---------|
-| Build + push | `git push` → `Build` workflow on `develop` |
-| Rebuild on demand | `gh workflow run build.yml --repo lsadls/rtk-no-truncat` |
+| Test + build + push | `git push` → `Build` workflow (`cargo test --workspace`, then release binary) |
+| Run on demand | `gh workflow run build.yml --repo lsadls/rtk-no-truncat` |
 | Fetch binary | `gh run download -R lsadls/rtk-no-truncat -n rtk-linux-x86_64 -D <dir>` |
 | Install | `cp <dir>/rtk ~/Documents/bin/rtk` |
-| Run tests | open a PR against `develop` (`CI` workflow) |
 
 - Source of truth: `https://github.com/lsadls/rtk-no-truncat`; `origin` must point there.
 - Never commit build output; `target/` stays out of git.
