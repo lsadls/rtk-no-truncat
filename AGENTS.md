@@ -8,8 +8,8 @@ Do not run `cargo build` / `cargo test` locally; builds and tests run on GitHub.
 |------|---------|
 | Test | open a PR against `develop` (`CI` workflow runs on `pull_request`) |
 | Release | `gh workflow run build.yml -R lsadls/rtk-no-truncat` (manual, after tests pass) |
-| Fetch binary | `gh release download <tag> -R lsadls/rtk-no-truncat -p rtk-linux-x86_64` |
-| Install | `cp rtk-linux-x86_64 ~/Documents/bin/rtk && chmod +x ~/Documents/bin/rtk` |
+| Fetch binary | `gh release download <tag> -R lsadls/rtk-no-truncat -p rtk` |
+| Install | `cp rtk ~/Documents/bin/rtk && chmod +x ~/Documents/bin/rtk` |
 
 - Source of truth: `https://github.com/lsadls/rtk-no-truncat`; `origin` must point there.
 - Never commit build output; `target/` stays out of git.
